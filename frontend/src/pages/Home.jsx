@@ -20,12 +20,13 @@ import {
 import { useLanguage } from '../hooks/useLanguage';
 import { useRestaurant } from '../hooks/useRestaurant';
 import { DishCard } from '../components/menu/DishCard';
+import { DishSkeleton } from '../components/menu/DishSkeleton';
 import { Button } from '../components/common/Button';
 import { TESTIMONIALS } from '../data/gallery';
 
 export const Home = () => {
   const { t, language } = useLanguage();
-  const { dishes } = useRestaurant();
+  const { dishes, isLoadingDishes } = useRestaurant();
   const isKm = language === 'km';
 
   // Gather a rich pool of featured and top-rated dishes to loop through
@@ -136,28 +137,36 @@ export const Home = () => {
             )}
 
             {/* Slider Viewport */}
-            <div className="featured-carousel-viewport">
-              <div
-                className="featured-carousel-track"
-                style={{
-                  transform: `translateX(-${currentPage * 100}%)`,
-                  transition: 'transform 0.75s cubic-bezier(0.25, 1, 0.5, 1)'
-                }}
-              >
-                {Array.from({ length: totalPages }).map((_, pageIdx) => {
-                  const chunk = featuredList.slice(pageIdx * itemsPerPage, (pageIdx + 1) * itemsPerPage);
-                  return (
-                    <div key={pageIdx} className="featured-carousel-page">
-                      <div className="menu-grid">
-                        {chunk.map((dish) => (
-                          <DishCard key={dish.id} dish={dish} />
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
+            {isLoadingDishes ? (
+              <div className="menu-grid" style={{ width: '100%' }}>
+                {Array.from({ length: itemsPerPage }).map((_, idx) => (
+                  <DishSkeleton key={idx} />
+                ))}
               </div>
-            </div>
+            ) : (
+              <div className="featured-carousel-viewport">
+                <div
+                  className="featured-carousel-track"
+                  style={{
+                    transform: `translateX(-${currentPage * 100}%)`,
+                    transition: 'transform 0.75s cubic-bezier(0.25, 1, 0.5, 1)'
+                  }}
+                >
+                  {Array.from({ length: totalPages }).map((_, pageIdx) => {
+                    const chunk = featuredList.slice(pageIdx * itemsPerPage, (pageIdx + 1) * itemsPerPage);
+                    return (
+                      <div key={pageIdx} className="featured-carousel-page">
+                        <div className="menu-grid">
+                          {chunk.map((dish) => (
+                            <DishCard key={dish.id} dish={dish} />
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Arrow Nav Right */}
             {totalPages > 1 && (

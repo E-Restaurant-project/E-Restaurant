@@ -1,15 +1,17 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Utensils, RotateCcw, ArrowUp, X } from 'lucide-react';
+import { Utensils, RotateCcw, ArrowUp, X, Search } from 'lucide-react';
 import { useLanguage } from '../hooks/useLanguage';
 import { useRestaurant } from '../hooks/useRestaurant';
 import { DishCard } from '../components/menu/DishCard';
-import { MenuFilter } from '../components/menu/MenuFilter';
+import { DishSkeletonGrid } from '../components/menu/DishSkeleton';
+import { MenuFilter, resolveCategoryLabel } from '../components/menu/MenuFilter';
+import { Pagination } from '../components/common/Pagination';
 import { Button } from '../components/common/Button';
 
 export const Menu = () => {
   const { t, language } = useLanguage();
-  const { dishes, allCategories } = useRestaurant();
+  const { dishes, allCategories, isLoadingDishes, storeSettings } = useRestaurant();
   const [searchParams, setSearchParams] = useSearchParams();
   const isKm = language === 'km';
 
@@ -18,11 +20,55 @@ export const Menu = () => {
   const [spiceFilter, setSpiceFilter] = useState('all');
   const [sortBy, setSortBy] = useState('featured');
   const [showScrollTop, setShowScrollTop] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const filterBarRef = useRef(null);
+  const lastScrollY = useRef(0);
+  const ticking = useRef(false);
 
+  // Exactly 8 dishes per page for fast load & clean compact layout
+  const ITEMS_PER_PAGE = 8;
+
+  // Reset to first page whenever search or filters change
   useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, activeCategory, spiceFilter, sortBy]);
+
+  // Ultra-smooth auto-hide sticky filter controls using requestAnimationFrame (Zero React re-renders on scroll)
+  useEffect(() => {
+    lastScrollY.current = window.scrollY;
+
     const handleScroll = () => {
-      setShowScrollTop(window.scrollY > 400);
+      if (!ticking.current) {
+        window.requestAnimationFrame(() => {
+          const currentScrollY = window.scrollY;
+          const el = filterBarRef.current;
+
+          if (el) {
+            // Near the top of the page: always show
+            if (currentScrollY <= 80) {
+              el.classList.remove('menu-sticky-controls--hidden');
+            } else {
+              const diff = currentScrollY - lastScrollY.current;
+              // Substantial scroll down (>= 30px) -> hide cleanly
+              if (diff >= 30) {
+                el.classList.add('menu-sticky-controls--hidden');
+              }
+              // Substantial scroll up (<= -15px) -> reveal smoothly
+              else if (diff <= -15) {
+                el.classList.remove('menu-sticky-controls--hidden');
+              }
+            }
+          }
+
+          lastScrollY.current = currentScrollY;
+          setShowScrollTop(currentScrollY > 400);
+          ticking.current = false;
+        });
+
+        ticking.current = true;
+      }
     };
+
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
@@ -73,6 +119,26 @@ export const Menu = () => {
       });
   }, [dishes, activeCategory, spiceFilter, searchQuery, sortBy]);
 
+  // Pagination calculation
+  const totalPages = Math.max(1, Math.ceil(filteredDishes.length / ITEMS_PER_PAGE));
+  const paginatedDishes = useMemo(() => {
+    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+    return filteredDishes.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  }, [filteredDishes, currentPage, ITEMS_PER_PAGE]);
+
+  const handlePageChange = (newPage) => {
+    if (newPage < 1 || newPage > totalPages) return;
+    setCurrentPage(newPage);
+    const targetEl = document.querySelector('.menu-sticky-controls') || document.querySelector('.menu-grid');
+    if (targetEl) {
+      const rect = targetEl.getBoundingClientRect();
+      // Only scroll up if the menu section has scrolled above the viewport
+      if (rect.top < -20) {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+  };
+
   const handleCategoryChange = (catId) => {
     setActiveCategory(catId);
     if (catId === 'all') {
@@ -95,8 +161,8 @@ export const Menu = () => {
 
   return (
     <div className="menu-page" style={{ paddingTop: 'var(--space-xs)' }}>
-      {/* Sticky Filter Controls */}
-      <div className="menu-sticky-controls">
+      {/* Mobile Only Filter Bar (Horizontal scrolling pills on small screens) */}
+      <div className="menu-mobile-filter">
         <div className="container">
           <MenuFilter
             searchQuery={searchQuery}
@@ -111,68 +177,151 @@ export const Menu = () => {
         </div>
       </div>
 
-      <div className="container section" style={{ paddingTop: 'var(--space-sm)' }}>
-        {/* Active Filter Chips & Counter */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-md)', flexWrap: 'wrap', gap: '8px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <div style={{ fontSize: '0.9rem', color: 'var(--color-text-muted)' }}>
-              <strong>{t('menu.dish_count')}</strong> {filteredDishes.length}
+      {/* Two-Column Layout: Left Category Column + Right Main Dishes */}
+      <div className="menu-layout" style={{ marginTop: 'var(--space-xs)' }}>
+        {/* Left Sidebar: Categories Column (Desktop) */}
+        <aside className="menu-sidebar">
+          <div className="menu-sidebar__card">
+            <div className="menu-sidebar__header">
+              <Utensils size={17} className="menu-sidebar__header-icon" />
+              <span>{isKm ? 'ប្រភេទមុខម្ហូប' : 'Categories'}</span>
             </div>
 
-            {activeCategory !== 'all' && (
-              <span className="filter-chip">
-                {isKm ? activeCategoryObj?.label_km || activeCategory : activeCategoryObj?.label_en || activeCategory}
-                <button type="button" onClick={() => handleCategoryChange('all')} aria-label="Remove category">
-                  <X size={12} />
-                </button>
-              </span>
-            )}
+            <div className="menu-sidebar__list">
+              <button
+                type="button"
+                className={`menu-sidebar__item ${activeCategory === 'all' ? 'menu-sidebar__item--active' : ''}`}
+                onClick={() => handleCategoryChange('all')}
+              >
+                <span className="menu-sidebar__item-label">
+                  {isKm ? 'មុខម្ហូបទាំងអស់' : 'All Dishes'}
+                </span>
+                <span className="menu-sidebar__badge">{dishes.length}</span>
+              </button>
 
-            {searchQuery && (
-              <span className="filter-chip">
-                "{searchQuery}"
-                <button type="button" onClick={() => setSearchQuery('')} aria-label="Clear search">
-                  <X size={12} />
-                </button>
-              </span>
-            )}
+              {allCategories
+                ?.filter((cat) => cat && cat.id !== 'all' && cat.slug !== 'all' && resolveCategoryLabel(cat, isKm))
+                .map((cat, idx) => {
+                  const rawId = cat.id || cat.slug || cat.category_id || String(cat._id || `cat-${idx}`);
+                  const catId = rawId.replace(/_/g, '-');
+                  const isActive = activeCategory === catId || activeCategory === rawId;
+                  const label = resolveCategoryLabel(cat, isKm);
+                  const catKey = String(catId).trim().toLowerCase();
+                  const catDisc = Number(
+                    storeSettings?.categoryDiscounts?.[catKey] ||
+                    storeSettings?.categoryDiscounts?.[cat.id] ||
+                    0
+                  );
 
-            {spiceFilter !== 'all' && (
-              <span className="filter-chip">
-                {t(`menu.spice_${spiceFilter}`) || spiceFilter}
-                <button type="button" onClick={() => setSpiceFilter('all')} aria-label="Clear spice">
-                  <X size={12} />
+                  return (
+                    <button
+                      key={`cat-sidebar-${catId}-${idx}`}
+                      type="button"
+                      className={`menu-sidebar__item ${isActive ? 'menu-sidebar__item--active' : ''}`}
+                      onClick={() => handleCategoryChange(catId)}
+                    >
+                      <span className="menu-sidebar__item-label">{label}</span>
+                      {catDisc > 0 && (
+                        <span className="menu-sidebar__discount">-{catDisc}%</span>
+                      )}
+                    </button>
+                  );
+                })}
+            </div>
+          </div>
+        </aside>
+
+        {/* Right Main Content Area */}
+        <main className="menu-main">
+          {/* Desktop Search Input */}
+          <div className="menu-main__search-bar">
+            <div className="menu-filter__search-box" style={{ maxWidth: '100%', height: '46px' }}>
+              <Search size={18} className="menu-filter__search-icon" />
+              <input
+                type="text"
+                className="form-input menu-filter__search-input"
+                style={{ height: '46px', fontSize: '0.92rem' }}
+                placeholder={t('menu.search_placeholder') || (isKm ? 'ស្វែងរកមុខម្ហូបតាមឈ្មោះ...' : 'Search dishes by name...')}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="menu-filter__search-clear"
+                  aria-label="Clear search"
+                >
+                  <X size={13} />
                 </button>
-              </span>
-            )}
+              )}
+            </div>
           </div>
 
-          {(searchQuery || activeCategory !== 'all' || spiceFilter !== 'all') && (
-            <Button variant="ghost" size="sm" onClick={handleResetFilters} icon={<RotateCcw size={14} />}>
-              {t('menu.reset_filter')}
-            </Button>
+          {/* Active Filter Chips, Dish Count & Top Pagination */}
+          <div className="menu-counter-bar">
+            <div className="menu-counter-bar__left">
+              <span style={{ fontSize: '0.88rem', color: 'var(--color-text-muted)' }}>
+                <strong>{t('menu.dish_count')}</strong> {isLoadingDishes ? '...' : filteredDishes.length}
+              </span>
+
+              {activeCategory !== 'all' && (
+                <span className="filter-chip">
+                  {isKm ? activeCategoryObj?.label_km || activeCategory : activeCategoryObj?.label_en || activeCategory}
+                  <button type="button" onClick={() => handleCategoryChange('all')} aria-label="Remove category">
+                    <X size={12} />
+                  </button>
+                </span>
+              )}
+
+              {searchQuery && (
+                <span className="filter-chip">
+                  "{searchQuery}"
+                  <button type="button" onClick={() => setSearchQuery('')} aria-label="Clear search">
+                    <X size={12} />
+                  </button>
+                </span>
+              )}
+
+              {(searchQuery || activeCategory !== 'all') && (
+                <Button variant="ghost" size="sm" onClick={handleResetFilters} icon={<RotateCcw size={13} />}>
+                  {t('menu.reset_filter')}
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {/* Dishes Grid */}
+          {isLoadingDishes ? (
+            <DishSkeletonGrid count={ITEMS_PER_PAGE} />
+          ) : filteredDishes.length > 0 ? (
+            <>
+              <div className="menu-grid menu-grid--animated" key={`menu-page-${currentPage}`}>
+                {paginatedDishes.map((dish) => (
+                  <DishCard key={dish.id} dish={dish} />
+                ))}
+              </div>
+
+              {/* Bottom Pagination Controls */}
+              <Pagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                onPageChange={handlePageChange}
+              />
+            </>
+          ) : (
+            <div className="empty-state">
+              <div className="empty-state__icon">
+                <Utensils size={36} />
+              </div>
+              <h3>{t('menu.no_items')}</h3>
+              <p>{t('common.empty')}</p>
+              <Button variant="primary" onClick={handleResetFilters} style={{ marginTop: 'var(--space-md)' }}>
+                {t('menu.reset_filter')}
+              </Button>
+            </div>
           )}
-        </div>
-
-        {/* Dishes Grid */}
-        {filteredDishes.length > 0 ? (
-          <div className="menu-grid">
-            {filteredDishes.map((dish) => (
-              <DishCard key={dish.id} dish={dish} />
-            ))}
-          </div>
-        ) : (
-          <div className="empty-state">
-            <div className="empty-state__icon">
-              <Utensils size={36} />
-            </div>
-            <h3>{t('menu.no_items')}</h3>
-            <p>{t('common.empty')}</p>
-            <Button variant="primary" onClick={handleResetFilters} style={{ marginTop: 'var(--space-md)' }}>
-              {t('menu.reset_filter')}
-            </Button>
-          </div>
-        )}
+        </main>
       </div>
 
       {/* Floating Back to Top Button */}

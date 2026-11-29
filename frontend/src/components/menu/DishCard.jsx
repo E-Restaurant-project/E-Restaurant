@@ -60,27 +60,27 @@ export const DishCard = ({ dish }) => {
           <div
             style={{
               position: 'absolute',
-              top: '10px',
-              right: '10px',
+              top: '8px',
+              right: '8px',
               backgroundColor: '#dc2626',
               color: '#ffffff',
-              fontSize: '0.76rem',
+              fontSize: '0.72rem',
               fontWeight: 800,
-              padding: '3px 8px',
-              borderRadius: '8px',
-              boxShadow: '0 2px 8px rgba(220, 38, 38, 0.4)',
+              padding: '2px 7px',
+              borderRadius: '6px',
+              boxShadow: '0 2px 6px rgba(220, 38, 38, 0.4)',
               zIndex: 3,
-              letterSpacing: '0.5px',
+              letterSpacing: '0.4px',
               display: 'flex',
               alignItems: 'center',
-              gap: '3px'
+              gap: '2px'
             }}
           >
             -{effectiveDiscount}%
           </div>
         )}
 
-        <div className="dish-card__badge-wrap">
+        <div className="dish-card__badge-wrap" style={{ top: '8px', left: '8px' }}>
           {dish.featured && (
             <Badge variant="gold">
               <Star size={12} fill="currentColor" />
@@ -129,15 +129,15 @@ export const DishCard = ({ dish }) => {
         <p className="dish-card__desc">{desc}</p>
 
         <div className="dish-card__footer">
-          <Link to={`/menu/${dish.id}`} className="btn btn--ghost btn--sm">
+          <Link to={`/menu/${dish.id}`} className="btn btn--ghost btn--sm dish-card__detail-btn">
             {t('menu.view_detail')}
           </Link>
           <Button
             variant="primary"
             size="sm"
             onClick={handleQuickAdd}
-            className={justAdded ? 'btn--just-added' : ''}
-            icon={justAdded ? <Check size={16} /> : <Plus size={16} />}
+            className={`dish-card__add-btn ${justAdded ? 'btn--just-added' : ''}`}
+            icon={justAdded ? <Check size={14} /> : <Plus size={14} />}
           >
             {justAdded ? (isKm ? 'បានបញ្ចូល' : 'Added') : t('menu.add_to_cart')}
           </Button>

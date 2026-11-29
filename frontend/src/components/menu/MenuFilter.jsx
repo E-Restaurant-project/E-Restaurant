@@ -1,10 +1,9 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { Search, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, X, Utensils } from 'lucide-react';
 import { useLanguage } from '../../hooks/useLanguage';
 import { useRestaurant } from '../../hooks/useRestaurant';
-import { CustomSelect } from '../common/CustomSelect';
 
-const resolveCategoryLabel = (cat, isKm) => {
+export const resolveCategoryLabel = (cat, isKm) => {
   if (!cat) return '';
   if (isKm) {
     return cat.label_km || cat.name_km || cat.label_en || cat.name_en || cat.id || '';
@@ -76,17 +75,9 @@ export const MenuFilter = ({
     }
   };
 
-  const sortOptions = [
-    { id: 'default', label: isKm ? 'លំនាំដើម' : 'Default' },
-    { id: 'price-asc', label: isKm ? 'តម្លៃ: ទាប ទៅ ខ្ពស់' : 'Price: Low to High' },
-    { id: 'price-desc', label: isKm ? 'តម្លៃ: ខ្ពស់ ទៅ ទាប' : 'Price: High to Low' },
-    { id: 'name-asc', label: isKm ? 'ឈ្មោះ: ក-អ (A-Z)' : 'Name: A-Z' },
-    { id: 'rating', label: isKm ? 'ពិន្ទុពេញនិយមបំផុត' : 'Highest Rated' }
-  ];
-
   return (
     <div className="menu-filter">
-      {/* Top Search & Filter Bar */}
+      {/* Top Search Bar */}
       <div className="menu-filter__row">
         {/* Search Input */}
         <div className="menu-filter__search-box">
@@ -108,35 +99,6 @@ export const MenuFilter = ({
               <X size={13} />
             </button>
           )}
-        </div>
-
-        {/* Filter Controls (Spice & Sort) in unified flex row */}
-        <div className="menu-filter__dropdowns">
-          {/* Spice Filter */}
-          <div className="menu-filter__dropdown-item">
-            <CustomSelect
-              options={[
-                { id: 'all', label: isKm ? 'កម្រិតហិរទាំងអស់' : 'All Spice Levels' },
-                { id: 'none', label: isKm ? 'មិនហិរ' : 'Non-Spicy' },
-                { id: 'mild', label: isKm ? 'ហិរតិចៗ' : 'Mild' },
-                { id: 'medium', label: isKm ? 'ហិរមធ្យម' : 'Medium' },
-                { id: 'hot', label: isKm ? 'ហិរខ្លាំង' : 'Hot' }
-              ]}
-              value={spiceFilter}
-              onChange={onSpiceChange}
-              placeholder={isKm ? 'កម្រិតហិរទាំងអស់' : 'All Spice Levels'}
-            />
-          </div>
-
-          {/* Sort Filter */}
-          <div className="menu-filter__dropdown-item">
-            <CustomSelect
-              options={sortOptions}
-              value={sortBy}
-              onChange={onSortChange}
-              placeholder={isKm ? 'តម្រៀបតាម...' : 'Sort by...'}
-            />
-          </div>
         </div>
       </div>
 
@@ -164,6 +126,7 @@ export const MenuFilter = ({
             className={`menu-filter__cat-btn ${activeCategory === 'all' ? 'menu-filter__cat-btn--active' : ''}`}
             onClick={(e) => handleCategorySelect('all', e)}
           >
+            <Utensils size={14} />
             <span>{isKm ? 'មុខម្ហូបទាំងអស់' : 'All Dishes'}</span>
           </button>
 

@@ -14,7 +14,6 @@ import { Contact } from './pages/Contact';
 import { NotFound } from './pages/NotFound';
 import { Auth } from './pages/Auth';
 import { Account } from './pages/Account';
-import { initGlobalSmoothScroll } from './utils/smoothScroll';
 
 // Scroll to top on route change
 const ScrollToTop = () => {
@@ -30,7 +29,7 @@ const PublicLayout = () => {
   return (
     <>
       <Navbar />
-      <main style={{ minHeight: 'calc(100vh - var(--header-height) - 300px)' }}>
+      <main style={{ minHeight: 'calc(100vh - var(--header-height))' }}>
         <Outlet />
       </main>
       <Footer />
@@ -39,12 +38,6 @@ const PublicLayout = () => {
 };
 
 export function App() {
-  // Initialize Lenis buttery smooth momentum scroll ("Oil" / "ខាប់ៗ" physics)
-  useEffect(() => {
-    const cleanup = initGlobalSmoothScroll();
-    return cleanup;
-  }, []);
-
   return (
     <>
       <ScrollToTop />

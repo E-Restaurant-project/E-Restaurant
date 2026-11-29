@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { NavLink, Link, useLocation } from 'react-router-dom';
-import { ShoppingBag, Menu as MenuIcon, X, Truck, AlertCircle, User, Utensils, Info, Phone } from 'lucide-react';
+import { ShoppingBag, Menu as MenuIcon, X, Truck, AlertCircle, User, Utensils, Info, Phone, Globe } from 'lucide-react';
 import { useLanguage } from '../../hooks/useLanguage';
 import { useCart } from '../../hooks/useCart';
 import { useRestaurant } from '../../hooks/useRestaurant';
@@ -25,6 +25,17 @@ export const Navbar = () => {
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
+
+  useEffect(() => {
+    if (mobileOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [mobileOpen]);
 
   const closeMobile = () => setMobileOpen(false);
 
@@ -162,7 +173,9 @@ export const Navbar = () => {
 
           {/* Actions */}
           <div className="navbar__actions">
-            <LanguageSwitcher light={isScrolled} />
+            <div className="navbar__lang-desktop">
+              <LanguageSwitcher light={isScrolled} />
+            </div>
 
             {isCustomerLoggedIn ? (
               <Link
@@ -226,59 +239,99 @@ export const Navbar = () => {
           />
         )}
 
-        {/* Mobile Drawer */}
-        <div className={`mobile-nav ${mobileOpen ? 'mobile-nav--open' : ''}`}>
-          <NavLink
-            to="/"
-            className={({ isActive }) =>
-              `mobile-nav__link ${isActive || location.pathname === '/menu' ? 'mobile-nav__link--active' : ''}`
-            }
-            onClick={closeMobile}
-          >
-            <Utensils size={18} />
-            <span>{t('nav.menu')}</span>
-          </NavLink>
-          <NavLink
-            to="/track-order"
-            className={({ isActive }) =>
-              `mobile-nav__link ${isActive ? 'mobile-nav__link--active' : ''}`
-            }
-            onClick={closeMobile}
-          >
-            <Truck size={18} />
-            <span>{t('nav.track_order')}</span>
-          </NavLink>
-          <NavLink
-            to="/about"
-            className={({ isActive }) =>
-              `mobile-nav__link ${isActive ? 'mobile-nav__link--active' : ''}`
-            }
-            onClick={closeMobile}
-          >
-            <Info size={18} />
-            <span>{t('nav.about')}</span>
-          </NavLink>
-          <NavLink
-            to="/contact"
-            className={({ isActive }) =>
-              `mobile-nav__link ${isActive ? 'mobile-nav__link--active' : ''}`
-            }
-            onClick={closeMobile}
-          >
-            <Phone size={18} />
-            <span>{t('nav.contact')}</span>
-          </NavLink>
-          <NavLink
-            to={isCustomerLoggedIn ? '/account' : '/auth'}
-            className={({ isActive }) =>
-              `mobile-nav__link ${isActive ? 'mobile-nav__link--active' : ''}`
-            }
-            onClick={closeMobile}
-          >
-            <User size={18} />
-            <span>{isCustomerLoggedIn ? (customerUser?.name || t('nav.account')) : t('nav.login')}</span>
-          </NavLink>
-        </div>
+        {/* Mobile Drawer (Slides from Right) */}
+        <aside
+          className={`mobile-nav ${mobileOpen ? 'mobile-nav--open' : ''}`}
+          aria-label="Mobile Navigation"
+        >
+          {/* Drawer Header */}
+          <div className="mobile-nav__header">
+            <div className="mobile-nav__brand">
+              <img
+                src="/phum_yeung_logo.jpg"
+                alt="Phum Yeung"
+                className="mobile-nav__logo"
+              />
+              <div className="mobile-nav__brand-text">
+                <span className="mobile-nav__brand-title">ភោជនីយដ្ឋាន ភូមិយើង</span>
+                <span className="mobile-nav__brand-subtitle">Phum Yeung Restaurant</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="mobile-nav__close-btn"
+              onClick={closeMobile}
+              aria-label="Close menu"
+            >
+              <X size={20} />
+            </button>
+          </div>
+
+          {/* Links */}
+          <div className="mobile-nav__links">
+            <NavLink
+              to="/"
+              className={({ isActive }) =>
+                `mobile-nav__link ${isActive || location.pathname === '/menu' ? 'mobile-nav__link--active' : ''}`
+              }
+              onClick={closeMobile}
+            >
+              <Utensils size={18} />
+              <span>{t('nav.menu')}</span>
+            </NavLink>
+            <NavLink
+              to="/track-order"
+              className={({ isActive }) =>
+                `mobile-nav__link ${isActive ? 'mobile-nav__link--active' : ''}`
+              }
+              onClick={closeMobile}
+            >
+              <Truck size={18} />
+              <span>{t('nav.track_order')}</span>
+            </NavLink>
+            <NavLink
+              to="/about"
+              className={({ isActive }) =>
+                `mobile-nav__link ${isActive ? 'mobile-nav__link--active' : ''}`
+              }
+              onClick={closeMobile}
+            >
+              <Info size={18} />
+              <span>{t('nav.about')}</span>
+            </NavLink>
+            <NavLink
+              to="/contact"
+              className={({ isActive }) =>
+                `mobile-nav__link ${isActive ? 'mobile-nav__link--active' : ''}`
+              }
+              onClick={closeMobile}
+            >
+              <Phone size={18} />
+              <span>{t('nav.contact')}</span>
+            </NavLink>
+            <NavLink
+              to={isCustomerLoggedIn ? '/account' : '/auth'}
+              className={({ isActive }) =>
+                `mobile-nav__link ${isActive ? 'mobile-nav__link--active' : ''}`
+              }
+              onClick={closeMobile}
+            >
+              <User size={18} />
+              <span>{isCustomerLoggedIn ? (customerUser?.name || t('nav.account')) : t('nav.login')}</span>
+            </NavLink>
+          </div>
+
+          {/* Drawer Language Switcher at Bottom */}
+          <div className="mobile-nav__footer">
+            <div className="mobile-nav__lang-box">
+              <div className="mobile-nav__lang-title">
+                <Globe size={16} />
+                <span>{isKm ? 'ជ្រើសរើសភាសា (Language)' : 'Language (ភាសា)'}</span>
+              </div>
+              <LanguageSwitcher className="mobile-nav__lang-switcher" />
+            </div>
+          </div>
+        </aside>
       </header>
     </>
   );

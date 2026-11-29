@@ -45,6 +45,7 @@ const normalizeCategoryItem = (c) => {
 };
 
 export const RestaurantProvider = ({ children }) => {
+  const [isLoadingDishes, setIsLoadingDishes] = useState(true);
   const [dishes, setDishes] = useState(() => {
     try {
       localStorage.removeItem('phum_yeung_menu');
@@ -133,6 +134,7 @@ export const RestaurantProvider = ({ children }) => {
     const fetchBackendData = async () => {
       // 1. Dishes from Database
       try {
+        setIsLoadingDishes(true);
         const dishesRes = await apiService.getDishes();
         if (isMounted && dishesRes?.success && Array.isArray(dishesRes.data)) {
           const backendDishes = dishesRes.data.map(d => ({ ...d, id: d.dishId || d._id }));
@@ -143,6 +145,10 @@ export const RestaurantProvider = ({ children }) => {
         }
       } catch (err) {
         console.warn('[RestaurantContext] Dishes fetch fallback:', err.message);
+      } finally {
+        if (isMounted) {
+          setIsLoadingDishes(false);
+        }
       }
 
       // 2. Categories from Database
@@ -483,6 +489,7 @@ export const RestaurantProvider = ({ children }) => {
     <RestaurantContext.Provider
       value={{
         dishes,
+        isLoadingDishes,
         addDish,
         updateDish,
         toggleDishStock,
