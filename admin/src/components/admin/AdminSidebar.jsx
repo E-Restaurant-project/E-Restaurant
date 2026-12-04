@@ -214,9 +214,6 @@ export const AdminSidebar = ({
               <div style={{ fontSize: '0.88rem', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {user?.name || 'Administrator'}
               </div>
-              <div style={{ fontSize: '0.68rem', color: '#94a3b8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {user?.email || 'admin@phumyeung.com'}
-              </div>
             </div>
           )}
         </Link>

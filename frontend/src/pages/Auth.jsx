@@ -71,21 +71,22 @@ export const Auth = () => {
   const [showLoginPassword, setShowLoginPassword] = useState(false);
 
   // Register form state
-  // registerStep: 'google' (step 1: connect with Google first) | 'details' (step 2: fill name, phone, address)
-  const [registerStep, setRegisterStep] = useState('google');
+  // registerStep: 'form' (direct sign up) | 'details' (fill phone & address after Google)
+  const [registerStep, setRegisterStep] = useState('form');
   const [googleProfile, setGoogleProfile] = useState(null);
+  const [showRegisterPassword, setShowRegisterPassword] = useState(false);
   const [registerData, setRegisterData] = useState({
     name: '',
-    email: '',
     phone: '',
-    address: ''
+    address: '',
+    password: ''
   });
 
   const switchMode = (newMode) => {
     if (newMode === mode) return;
     setSlideDirection(newMode === 'register' ? 'forward' : 'backward');
     setMode(newMode);
-    setRegisterStep('google');
+    setRegisterStep('form');
     setError('');
     setSuccessMsg('');
   };
@@ -226,11 +227,11 @@ export const Auth = () => {
     setSuccessMsg('');
 
     if (!loginData.email || !loginData.password) {
-      setError(isKm ? 'សូមបញ្ចូលអ៊ីមែល និងពាក្យសម្ងាត់' : 'Please enter email and password');
+      setError(isKm ? 'សូមបញ្ចូលលេខទូរស័ព្ទ ឬអ៊ីមែល និងពាក្យសម្ងាត់' : 'Please enter phone/email and password');
       return;
     }
 
-    const res = await customerLogin(loginData.email, loginData.password);
+    const res = await customerLogin(loginData.email.trim(), loginData.password);
     if (res.success) {
       navigate(from, { replace: true });
     } else {
@@ -239,8 +240,45 @@ export const Auth = () => {
         setMode('verify');
         setError(res.error);
       } else {
-        setError(res.error || (isKm ? 'អ៊ីមែល ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ' : 'Invalid email or password'));
+        setError(res.error || (isKm ? 'លេខទូរស័ព្ទ/អ៊ីមែល ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ' : 'Invalid phone/email or password'));
       }
+    }
+  };
+
+  // Handle Direct Sign-Up Submit (Name, Phone, Address, Password) - Instant active account, zero OTP barrier
+  const handleDirectRegisterSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setSuccessMsg('');
+
+    if (!registerData.name.trim()) {
+      setError(isKm ? 'សូមបញ្ចូលឈ្មោះពេញរបស់អ្នក' : 'Please enter your full name');
+      return;
+    }
+    if (!registerData.phone.trim()) {
+      setError(isKm ? 'សូមបញ្ចូលលេខទូរស័ព្ទរបស់អ្នក' : 'Please enter your phone number');
+      return;
+    }
+    if (!registerData.password || registerData.password.length < 6) {
+      setError(isKm ? 'ពាក្យសម្ងាត់ត្រូវមានយ៉ាងហោចណាស់ ៦ ខ្ទង់' : 'Password must be at least 6 characters');
+      return;
+    }
+
+    const payload = {
+      name: registerData.name.trim(),
+      phone: registerData.phone.trim(),
+      address: registerData.address ? registerData.address.trim() : '',
+      password: registerData.password
+    };
+
+    const res = await customerRegister(payload);
+    if (res.success) {
+      showToastMessage(isKm ? 'ចុះឈ្មោះ និងចូលគណនីជោគជ័យ!' : 'Account created & signed in successfully!');
+      setTimeout(() => {
+        navigate(from, { replace: true });
+      }, 500);
+    } else {
+      setError(res.error || res.message || (isKm ? 'មិនអាចចុះឈ្មោះបានទេ' : 'Registration failed'));
     }
   };
 
@@ -651,16 +689,16 @@ export const Auth = () => {
                   <div style={{ flex: 1, height: '1px', backgroundColor: '#e2e8f0' }} />
                 </div>
 
-                {/* Email Field */}
+                {/* Phone / Email Field */}
                 <div className="form-group auth-field-stagger" style={{ marginBottom: 'var(--space-md)' }}>
                   <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}>
-                    <Mail size={16} />
-                    <span>{isKm ? 'អ៊ីមែល' : 'Email Address'}</span>
+                    <Phone size={16} />
+                    <span>{isKm ? 'លេខទូរស័ព្ទ ឬ អ៊ីមែល' : 'Phone Number or Email'}</span>
                   </label>
                   <input
-                    type="email"
+                    type="text"
                     className="form-input"
-                    placeholder="example@gmail.com"
+                    placeholder={isKm ? '012 345 678 ឬ example@gmail.com' : '012 345 678 or example@gmail.com'}
                     value={loginData.email}
                     onChange={(e) => setLoginData({ ...loginData, email: e.target.value })}
                     required
@@ -750,84 +788,158 @@ export const Auth = () => {
               key="register"
               className={`auth-form-viewport ${slideDirection === 'forward' ? 'auth-slide-forward' : 'auth-slide-backward'}`}
             >
-              {/* STEP 1: Connect with Google first */}
-              {registerStep === 'google' && (
-                <div style={{ textAlign: 'center', padding: '10px 0' }}>
-                  <div
-                    style={{
-                      width: '60px',
-                      height: '60px',
-                      borderRadius: '50%',
-                      background: 'linear-gradient(135deg, #fef2f2, #fee2e2)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      margin: '0 auto 16px',
-                      boxShadow: '0 4px 12px rgba(185, 28, 28, 0.1)'
-                    }}
-                  >
-                    <svg width="28" height="28" viewBox="0 0 48 48">
-                      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
-                      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
-                      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
-                      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
-                      <path fill="none" d="M0 0h48v48H0z"/>
-                    </svg>
-                  </div>
-
-                  <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#0f172a', margin: '0 0 6px' }}>
-                    {isKm ? 'ចុះឈ្មោះជាមួយ Google យ៉ាងរហ័ស' : 'Fast Sign-Up with Google'}
-                  </h3>
-                  <p style={{ fontSize: '0.85rem', color: '#64748b', maxWidth: '320px', margin: '0 auto 20px', lineHeight: 1.5 }}>
-                    {isKm
-                      ? 'ជំហានទី១៖ សូមបន្តជាមួយ Google ដើម្បីផ្ទៀងផ្ទាត់គណនី បន្ទាប់មកបំពេញឈ្មោះ លេខទូរស័ព្ទ និងអាសយដ្ឋាន'
-                      : 'Step 1: Continue with Google first, then fill in your phone & delivery address'}
-                  </p>
-
-                  {/* Rounded Big Google CTA Button */}
-                  <div style={{ marginBottom: '8px' }}>
+              {/* STEP 1 / DIRECT SIGN UP: Google at top + Direct Phone & Password Form below */}
+              {registerStep === 'form' && (
+                <form onSubmit={handleDirectRegisterSubmit}>
+                  {/* Rounded Pill Google Button */}
+                  <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '4px' }}>
                     <button
                       type="button"
                       onClick={handleGoogleSignIn}
                       disabled={googleLoading}
+                      className="btn-google-auth"
                       style={{
-                        width: '100%',
-                        display: 'flex',
+                        display: 'inline-flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        gap: '12px',
-                        padding: '12px 24px',
+                        gap: '10px',
+                        padding: '10px 24px',
                         backgroundColor: '#ffffff',
-                        border: '2px solid #e2e8f0',
+                        border: '1.5px solid #e2e8f0',
                         borderRadius: '9999px',
-                        color: '#0f172a',
-                        fontSize: '0.96rem',
-                        fontWeight: 800,
+                        color: '#1e293b',
+                        fontSize: '0.88rem',
+                        fontWeight: 700,
                         fontFamily: 'inherit',
                         cursor: googleLoading ? 'wait' : 'pointer',
-                        boxShadow: '0 4px 14px rgba(15, 23, 42, 0.08)',
+                        boxShadow: '0 2px 8px rgba(15, 23, 42, 0.06)',
                         transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
                       }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.borderColor = 'var(--color-primary)';
-                        e.currentTarget.style.boxShadow = '0 6px 18px rgba(15, 23, 42, 0.12)';
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.borderColor = '#e2e8f0';
-                        e.currentTarget.style.boxShadow = '0 4px 14px rgba(15, 23, 42, 0.08)';
-                      }}
                     >
-                      <svg width="20" height="20" viewBox="0 0 48 48" style={{ flexShrink: 0 }}>
+                      <svg width="18" height="18" viewBox="0 0 48 48" style={{ flexShrink: 0 }}>
                         <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
                         <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
                         <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
                         <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
                         <path fill="none" d="M0 0h48v48H0z"/>
                       </svg>
-                      <span>{googleLoading ? (isKm ? 'កំពុងដំណើរការ...' : 'Connecting...') : (isKm ? 'បន្តជាមួយ Google ដើម្បីចុះឈ្មោះ' : 'Continue with Google')}</span>
+                      <span>{googleLoading ? (isKm ? 'កំពុងភ្ជាប់...' : 'Connecting...') : (isKm ? 'បន្តជាមួយ Google ដើម្បីចុះឈ្មោះ' : 'Sign up with Google')}</span>
                     </button>
                   </div>
-                </div>
+
+                  {/* Divider */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      margin: '14px 0 16px',
+                      color: 'var(--color-text-muted)',
+                      fontSize: '0.82rem'
+                    }}
+                  >
+                    <div style={{ flex: 1, height: '1px', backgroundColor: '#e2e8f0' }} />
+                    <span style={{ padding: '0 12px', color: '#94a3b8', fontWeight: 600 }}>{isKm ? 'ឬ' : 'or'}</span>
+                    <div style={{ flex: 1, height: '1px', backgroundColor: '#e2e8f0' }} />
+                  </div>
+
+                  {/* Full Name Field */}
+                  <div className="form-group auth-field-stagger" style={{ marginBottom: 'var(--space-sm)' }}>
+                    <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}>
+                      <User size={16} />
+                      <span>{isKm ? 'ឈ្មោះពេញ' : 'Full Name'} *</span>
+                    </label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder={isKm ? 'ឧទាហរណ៍: សុខ ចាន់ដារ៉ា' : 'e.g. John Doe'}
+                      value={registerData.name}
+                      onChange={(e) => setRegisterData({ ...registerData, name: e.target.value })}
+                      required
+                    />
+                  </div>
+
+                  {/* Phone Number Field */}
+                  <div className="form-group auth-field-stagger" style={{ marginBottom: 'var(--space-sm)' }}>
+                    <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}>
+                      <Phone size={16} />
+                      <span>{isKm ? 'លេខទូរស័ព្ទ' : 'Phone Number'} *</span>
+                    </label>
+                    <input
+                      type="tel"
+                      className="form-input"
+                      placeholder="012 345 678"
+                      value={registerData.phone}
+                      onChange={(e) => setRegisterData({ ...registerData, phone: e.target.value })}
+                      required
+                    />
+                  </div>
+
+                  {/* Delivery Address Field */}
+                  <div className="form-group auth-field-stagger" style={{ marginBottom: 'var(--space-sm)' }}>
+                    <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}>
+                      <MapPin size={16} />
+                      <span>{isKm ? 'អាសយដ្ឋានដឹកជញ្ជូន' : 'Delivery Address'}</span>
+                    </label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder={isKm ? 'ផ្ទះលេខ, ផ្លូវ, សង្កាត់, រាជធានីភ្នំពេញ...' : 'House, Street, District, Phnom Penh...'}
+                      value={registerData.address}
+                      onChange={(e) => setRegisterData({ ...registerData, address: e.target.value })}
+                    />
+                  </div>
+
+                  {/* Password Field */}
+                  <div className="form-group auth-field-stagger" style={{ marginBottom: 'var(--space-xs)' }}>
+                    <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}>
+                      <Lock size={16} />
+                      <span>{isKm ? 'ពាក្យសម្ងាត់' : 'Password'} *</span>
+                    </label>
+                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                      <input
+                        type={showRegisterPassword ? 'text' : 'password'}
+                        className="form-input"
+                        placeholder="••••••••"
+                        value={registerData.password}
+                        onChange={(e) => setRegisterData({ ...registerData, password: e.target.value })}
+                        style={{ paddingRight: '44px', width: '100%' }}
+                        required
+                        minLength={6}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowRegisterPassword(!showRegisterPassword)}
+                        aria-label="Toggle password visibility"
+                        style={{
+                          position: 'absolute',
+                          right: '12px',
+                          background: 'none',
+                          border: 'none',
+                          cursor: 'pointer',
+                          color: 'var(--color-text-muted)'
+                        }}
+                      >
+                        {showRegisterPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="auth-field-stagger" style={{ marginTop: 'var(--space-md)' }}>
+                    <Button type="submit" variant="primary" fullWidth size="lg" disabled={loading}>
+                      {loading ? (isKm ? 'កំពុងបង្កើតគណនី...' : 'Creating account...') : (isKm ? 'ចុះឈ្មោះ និងចាប់ផ្តើមកុម្ម៉ង់' : 'Create Account & Start Ordering')}
+                    </Button>
+                  </div>
+
+                  <div className="auth-field-stagger" style={{ textAlign: 'center', marginTop: 'var(--space-md)' }}>
+                    <button
+                      type="button"
+                      style={{ background: 'none', border: 'none', color: 'var(--color-primary)', cursor: 'pointer', fontSize: '0.88rem' }}
+                      onClick={() => switchMode('login')}
+                    >
+                      {isKm ? 'មានគណនីរួចហើយមែនទេ? ចូលគណនីនៅទីនេះ' : 'Already have an account? Sign in'}
+                    </button>
+                  </div>
+                </form>
               )}
 
               {/* STEP 2 (AFTER GOOGLE): Fill Name, Phone, and Delivery Address */}
@@ -885,7 +997,7 @@ export const Auth = () => {
                     <button
                       type="button"
                       onClick={() => {
-                        setRegisterStep('google');
+                        setRegisterStep('form');
                         setGoogleProfile(null);
                       }}
                       style={{

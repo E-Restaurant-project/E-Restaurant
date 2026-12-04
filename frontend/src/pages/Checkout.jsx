@@ -675,40 +675,13 @@ export const Checkout = () => {
           </div>
         )}
 
-        <div className="checkout-layout">
-          {/* Left: Form */}
-          <form onSubmit={handlePlaceOrder}>
-            {/* 1. Dining Option Selector (Delivery vs Pickup Only) */}
+        <form onSubmit={handlePlaceOrder} className="checkout-layout">
+          {/* Left: Customer Information & Delivery Details */}
+          <div className="checkout-left">
             <div className="checkout-section">
               <h3 className="checkout-section__title">
                 <Truck size={20} />
-                <span>{t('checkout.order_type')}</span>
-              </h3>
-
-              <div className="order-type-selector" style={{ gridTemplateColumns: '1fr 1fr' }}>
-                <div
-                  className={`order-type-btn ${orderType === 'delivery' ? 'order-type-btn--active' : ''}`}
-                  onClick={() => setOrderType('delivery')}
-                >
-                  <Truck size={26} />
-                  <span style={{ fontWeight: 600 }}>{t('checkout.delivery')}</span>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>Within 20 - 35 mins</span>
-                </div>
-                <div
-                  className={`order-type-btn ${orderType === 'pickup' ? 'order-type-btn--active' : ''}`}
-                  onClick={() => setOrderType('pickup')}
-                >
-                  <ShoppingBag size={26} />
-                  <span style={{ fontWeight: 600 }}>{t('checkout.pickup')}</span>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>BKK1 Kitchen Hub</span>
-                </div>
-              </div>
-            </div>
-
-            {/* 2. Customer Information */}
-            <div className="checkout-section">
-              <h3 className="checkout-section__title">
-                <span>{t('checkout.customer_info')}</span>
+                <span>{isKm ? 'ព័ត៌មានដឹកជញ្ជូន និងអតិថិជន' : 'Delivery & Customer Details'}</span>
               </h3>
 
               {!customerUser ? (
@@ -766,52 +739,34 @@ export const Checkout = () => {
                 {errors.email && <span className="form-error">{errors.email}</span>}
               </div>
 
-              {/* Conditional Delivery Address with District */}
-              {orderType === 'delivery' && (
-                <>
-                  <div className="form-group">
-                    <label className="form-label form-label--required">{t('checkout.district')}</label>
-                    <select
-                      className="form-select"
-                      value={formData.district}
-                      onChange={(e) => handleInputChange('district', e.target.value)}
-                    >
-                      {PHNOM_PENH_DISTRICTS.map((dist) => (
-                        <option key={dist} value={dist}>
-                          {dist}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+              {/* Delivery District */}
+              <div className="form-group">
+                <label className="form-label form-label--required">{t('checkout.district')}</label>
+                <select
+                  className="form-select"
+                  value={formData.district}
+                  onChange={(e) => handleInputChange('district', e.target.value)}
+                >
+                  {PHNOM_PENH_DISTRICTS.map((dist) => (
+                    <option key={dist} value={dist}>
+                      {dist}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-                  <div className="form-group">
-                    <label className="form-label form-label--required">{t('checkout.delivery_address')}</label>
-                    <textarea
-                      rows={2}
-                      className={`form-textarea ${errors.address ? 'form-textarea--error' : ''}`}
-                      value={formData.address}
-                      onChange={(e) => handleInputChange('address', e.target.value)}
-                      placeholder={isKm ? 'ផ្ទះលេខ, ផ្លូវ, សង្កាត់, ចំណាំទីតាំង (ឧ. ជិតវិមានឯករាជ្យ)...' : 'House/Street/Building, Landmark details...'}
-                    />
-                    {errors.address && <span className="form-error">{errors.address}</span>}
-                  </div>
-                </>
-              )}
-
-              {orderType === 'pickup' && (
-                <div className="form-group">
-                  <label className="form-label form-label--required">{t('checkout.pickup_time')}</label>
-                  <input
-                    type="time"
-                    className="form-input"
-                    value={formData.pickupTime}
-                    onChange={(e) => handleInputChange('pickupTime', e.target.value)}
-                  />
-                  <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', marginTop: '4px' }}>
-                    Pick up directly at Phum Yeung Kitchen Hub, BKK1, Phnom Penh
-                  </span>
-                </div>
-              )}
+              {/* Detailed Delivery Address */}
+              <div className="form-group">
+                <label className="form-label form-label--required">{t('checkout.delivery_address')}</label>
+                <textarea
+                  rows={2}
+                  className={`form-textarea ${errors.address ? 'form-textarea--error' : ''}`}
+                  value={formData.address}
+                  onChange={(e) => handleInputChange('address', e.target.value)}
+                  placeholder={isKm ? 'ផ្ទះលេខ, ផ្លូវ, សង្កាត់, ចំណាំទីតាំង (ឧ. ជិតវិមានឯករាជ្យ)...' : 'House/Street/Building, Landmark details...'}
+                />
+                {errors.address && <span className="form-error">{errors.address}</span>}
+              </div>
 
               {/* Special delivery notes */}
               <div className="form-group">
@@ -825,9 +780,156 @@ export const Checkout = () => {
                 />
               </div>
             </div>
+          </div>
 
-            {/* 3. Payment Method */}
-            <div className="checkout-section">
+          {/* Right: Order Summary + Payment Method + Place Order */}
+          <div className="checkout-right" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)' }}>
+            {/* 1. Items in Order Summary */}
+            <div className="card" style={{ padding: 'var(--space-lg)' }}>
+              <h3 style={{ marginBottom: 'var(--space-md)', color: 'var(--color-primary-dark)' }}>
+                {t('cart.order_summary')}
+              </h3>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-sm)', marginBottom: 'var(--space-md)' }}>
+                {items.map((item) => (
+                  <div key={item.cartItemId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <img
+                        src={getImageUrl(item.image)}
+                        alt={isKm ? item.name_km : item.name_en}
+                        onError={(e) => {
+                          e.currentTarget.onerror = null;
+                          e.currentTarget.src = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=300&q=80';
+                        }}
+                        style={{ width: '40px', height: '40px', borderRadius: '6px', objectFit: 'cover' }}
+                      />
+                      <div>
+                        <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{isKm ? item.name_km : item.name_en}</div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>x {item.quantity}</div>
+                      </div>
+                    </div>
+                    <div style={{ fontWeight: 600 }}>{formatCurrency(item.price * item.quantity)}</div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Promo / Coupon Code Section */}
+              <div style={{
+                margin: '12px 0',
+                padding: '10px 12px',
+                backgroundColor: '#F8FAFC',
+                borderRadius: '10px',
+                border: '1px dashed #CBD5E1'
+              }}>
+                <div style={{ fontSize: '0.82rem', fontWeight: 600, color: '#475569', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                  <Tag size={13} color="#881337" />
+                  <span>{isKm ? 'កូដបញ្ចុះតម្លៃ (Promo Code)' : 'Promo / Voucher Code'}</span>
+                </div>
+                {promoCode ? (
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    backgroundColor: '#ECFDF5',
+                    border: '1px solid #A7F3D0',
+                    borderRadius: '8px',
+                    padding: '6px 10px',
+                    fontSize: '0.82rem'
+                  }}>
+                    <span style={{ color: '#065F46', fontWeight: 700 }}>
+                      ✓ {promoCode} (-{discountPercent}%)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={removePromo}
+                      style={{
+                        border: 'none',
+                        background: 'transparent',
+                        color: '#DC2626',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        fontSize: '0.75rem',
+                        padding: '2px 4px'
+                      }}
+                    >
+                      {isKm ? 'ដកចេញ' : 'Remove'}
+                    </button>
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    <input
+                      type="text"
+                      value={inputPromoCode}
+                      onChange={(e) => setInputPromoCode(e.target.value.toUpperCase())}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleApplyCheckoutPromo();
+                        }
+                      }}
+                      placeholder={isKm ? 'បញ្ចូលកូដ (ឧ. PHUM10)' : 'Enter code (e.g. PHUM10)'}
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        padding: '6px 10px',
+                        fontSize: '0.82rem',
+                        borderRadius: '6px',
+                        border: '1px solid #CBD5E1',
+                        textTransform: 'uppercase',
+                        fontWeight: 600
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={handleApplyCheckoutPromo}
+                      disabled={isApplyingPromo}
+                      style={{
+                        padding: '6px 12px',
+                        fontSize: '0.82rem',
+                        fontWeight: 700,
+                        backgroundColor: '#881337',
+                        color: '#ffffff',
+                        border: 'none',
+                        borderRadius: '6px',
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap'
+                      }}
+                    >
+                      {isApplyingPromo ? (isKm ? '...' : '...') : (isKm ? 'ប្រើប្រាស់' : 'Apply')}
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div style={{ borderTop: '1px solid var(--color-border)', paddingTop: 'var(--space-sm)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px', fontSize: '0.9rem' }}>
+                  <span>{t('cart.subtotal')}:</span>
+                  <span>{formatCurrency(subtotal)}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px', fontSize: '0.9rem' }}>
+                  <span>{t('cart.delivery_fee')}:</span>
+                  <span style={{ fontWeight: deliveryFee === 0 ? 700 : 500, color: deliveryFee === 0 ? '#15803d' : 'inherit' }}>
+                    {deliveryFee === 0 ? t('cart.free_delivery') : formatCurrency(deliveryFee)}
+                  </span>
+                </div>
+                {discount > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px', color: 'var(--color-accent)', fontSize: '0.9rem' }}>
+                    <span>{t('cart.discount')}:</span>
+                    <span>-{formatCurrency(discount)}</span>
+                  </div>
+                )}
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '10px', paddingTop: '10px', borderTop: '2px dashed var(--color-border)', fontWeight: 800, fontSize: '1.2rem' }}>
+                  <span>{t('cart.grand_total')}:</span>
+                  <span style={{ color: 'var(--color-primary)' }}>{dualTotal.usd}</span>
+                </div>
+                <div style={{ textAlign: 'right', fontSize: '0.85rem', color: 'var(--color-text-muted)', marginTop: '2px' }}>
+                  {dualTotal.khr}
+                </div>
+              </div>
+            </div>
+
+            {/* 2. Payment Method (Moved below the Summary) */}
+            <div className="checkout-section" style={{ marginBottom: 0 }}>
               <h3 className="checkout-section__title">
                 <CreditCard size={20} />
                 <span>{t('checkout.payment_method')}</span>
@@ -854,6 +956,7 @@ export const Checkout = () => {
               </div>
             </div>
 
+            {/* 3. Place Order Button */}
             <Button
               variant="primary"
               size="lg"
@@ -863,144 +966,8 @@ export const Checkout = () => {
             >
               {submitting ? t('checkout.submitting') : `${t('checkout.place_order')} • ${dualTotal.usd}`}
             </Button>
-          </form>
-
-          {/* Right: Items in Order */}
-          <div className="card" style={{ padding: 'var(--space-lg)' }}>
-            <h3 style={{ marginBottom: 'var(--space-md)', color: 'var(--color-primary-dark)' }}>
-              {t('cart.order_summary')}
-            </h3>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-sm)', marginBottom: 'var(--space-md)' }}>
-              {items.map((item) => (
-                <div key={item.cartItemId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <img
-                      src={getImageUrl(item.image)}
-                      alt={isKm ? item.name_km : item.name_en}
-                      onError={(e) => {
-                        e.currentTarget.onerror = null;
-                        e.currentTarget.src = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=300&q=80';
-                      }}
-                      style={{ width: '40px', height: '40px', borderRadius: '6px', objectFit: 'cover' }}
-                    />
-                    <div>
-                      <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{isKm ? item.name_km : item.name_en}</div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>x {item.quantity}</div>
-                    </div>
-                  </div>
-                  <div style={{ fontWeight: 600 }}>{formatCurrency(item.price * item.quantity)}</div>
-                </div>
-              ))}
-            </div>
-
-            {/* Promo / Coupon Code Section */}
-            <div style={{
-              margin: '12px 0',
-              padding: '10px 12px',
-              backgroundColor: '#F8FAFC',
-              borderRadius: '10px',
-              border: '1px dashed #CBD5E1'
-            }}>
-              <div style={{ fontSize: '0.82rem', fontWeight: 600, color: '#475569', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                <Tag size={13} color="#881337" />
-                <span>{isKm ? 'កូដបញ្ចុះតម្លៃ (Promo Code)' : 'Promo / Voucher Code'}</span>
-              </div>
-              {promoCode ? (
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  backgroundColor: '#ECFDF5',
-                  border: '1px solid #A7F3D0',
-                  borderRadius: '8px',
-                  padding: '6px 10px',
-                  fontSize: '0.82rem'
-                }}>
-                  <span style={{ color: '#065F46', fontWeight: 700 }}>
-                    ✓ {promoCode} (-{discountPercent}%)
-                  </span>
-                  <button
-                    type="button"
-                    onClick={removePromo}
-                    style={{
-                      border: 'none',
-                      background: 'transparent',
-                      color: '#DC2626',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      fontSize: '0.75rem',
-                      padding: '2px 4px'
-                    }}
-                  >
-                    {isKm ? 'ដកចេញ' : 'Remove'}
-                  </button>
-                </div>
-              ) : (
-                <div style={{ display: 'flex', gap: '6px' }}>
-                  <input
-                    type="text"
-                    value={inputPromoCode}
-                    onChange={(e) => setInputPromoCode(e.target.value.toUpperCase())}
-                    placeholder={isKm ? 'បញ្ចូលកូដ (ឧ. PHUM10)' : 'Enter code (e.g. PHUM10)'}
-                    style={{
-                      flex: 1,
-                      minWidth: 0,
-                      padding: '6px 10px',
-                      fontSize: '0.82rem',
-                      borderRadius: '6px',
-                      border: '1px solid #CBD5E1',
-                      textTransform: 'uppercase',
-                      fontWeight: 600
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={handleApplyCheckoutPromo}
-                    disabled={isApplyingPromo}
-                    style={{
-                      padding: '6px 12px',
-                      fontSize: '0.82rem',
-                      fontWeight: 700,
-                      backgroundColor: '#881337',
-                      color: '#ffffff',
-                      border: 'none',
-                      borderRadius: '6px',
-                      cursor: 'pointer',
-                      whiteSpace: 'nowrap'
-                    }}
-                  >
-                    {isApplyingPromo ? (isKm ? '...' : '...') : (isKm ? 'ប្រើប្រាស់' : 'Apply')}
-                  </button>
-                </div>
-              )}
-            </div>
-
-            <div style={{ borderTop: '1px solid var(--color-border)', paddingTop: 'var(--space-sm)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px', fontSize: '0.9rem' }}>
-                <span>{t('cart.subtotal')}:</span>
-                <span>{formatCurrency(subtotal)}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px', fontSize: '0.9rem' }}>
-                <span>{t('cart.delivery_fee')}:</span>
-                <span>{deliveryFee === 0 ? t('cart.free_delivery') : formatCurrency(deliveryFee)}</span>
-              </div>
-              {discount > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px', color: 'var(--color-accent)', fontSize: '0.9rem' }}>
-                  <span>{t('cart.discount')}:</span>
-                  <span>-{formatCurrency(discount)}</span>
-                </div>
-              )}
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '10px', paddingTop: '10px', borderTop: '2px dashed var(--color-border)', fontWeight: 800, fontSize: '1.2rem' }}>
-                <span>{t('cart.grand_total')}:</span>
-                <span style={{ color: 'var(--color-primary)' }}>{dualTotal.usd}</span>
-              </div>
-              <div style={{ textAlign: 'right', fontSize: '0.85rem', color: 'var(--color-text-muted)', marginTop: '2px' }}>
-                {dualTotal.khr}
-              </div>
-            </div>
           </div>
-        </div>
+        </form>
       </div>
 
       {/* Bakong KHQR Modal */}

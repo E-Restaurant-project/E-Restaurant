@@ -1,23 +1,37 @@
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useRef } from 'react';
 import { CheckCircle2, AlertCircle, Info, AlertTriangle, X } from 'lucide-react';
 
 const ToastContext = createContext(null);
 
 export const ToastProvider = ({ children }) => {
   const [toasts, setToasts] = useState([]);
+  const timerRef = useRef(null);
 
   const removeToast = useCallback((id) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const showToast = useCallback((message, type = 'success', duration = 3600) => {
-    const id = Date.now() + Math.random().toString();
-    const newToast = { id, message, type, duration };
-    setToasts((prev) => [...prev, newToast]);
+  const showToast = useCallback((message, type = 'success', duration = 2800) => {
+    setToasts((prev) => {
+      // Prevent duplicate identical message stacking
+      if (prev.some((t) => t.message === message)) {
+        return prev;
+      }
 
-    setTimeout(() => {
-      removeToast(id);
-    }, duration);
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+      }
+
+      const id = Date.now() + Math.random().toString();
+      const newToast = { id, message, type, duration };
+
+      timerRef.current = setTimeout(() => {
+        removeToast(id);
+      }, duration);
+
+      // Keep at most 1 active toast so it never stacks or blocks the dashboard
+      return [newToast];
+    });
   }, [removeToast]);
 
   const getToastIcon = (type) => {

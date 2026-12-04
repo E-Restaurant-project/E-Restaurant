@@ -10,7 +10,8 @@ import {
   AlertCircle,
   MapPin,
   Phone,
-  ArrowRight
+  ArrowRight,
+  ArrowLeft
 } from 'lucide-react';
 import { useLanguage } from '../hooks/useLanguage';
 import { useRestaurant } from '../hooks/useRestaurant';
@@ -100,61 +101,111 @@ export const TrackOrder = () => {
   const isCancelled = searchedOrder?.status === 'cancelled';
 
   return (
-    <div className="track-order-page">
-      {/* Header */}
-      <div style={{ backgroundColor: 'var(--color-bg-subtle)', borderBottom: '1px solid var(--color-border)', padding: 'var(--space-2xl) 0 var(--space-xl)' }}>
-        <div className="container">
-          <div className="section__header" style={{ marginBottom: 0 }}>
-            <span className="section__badge">
-              <Truck size={14} style={{ display: 'inline', marginRight: '4px' }} />
-              {t('nav.track_order')}
-            </span>
-            <h1 className="section__title">{t('track.title')}</h1>
-            <p className="section__subtitle">{t('track.subtitle')}</p>
-          </div>
-        </div>
-      </div>
+    <div className="track-order-page" style={{ paddingTop: 'var(--space-xl)', paddingBottom: 'var(--space-3xl)' }}>
+      <div className="container" style={{ maxWidth: '820px' }}>
+        {/* Navigation & Action Top Bar */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-md)' }}>
+          <Link
+            to="/menu"
+            className="btn btn--ghost btn--sm"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 12px',
+              borderRadius: '8px',
+              color: 'var(--color-primary-dark)',
+              fontWeight: 600,
+              textDecoration: 'none'
+            }}
+          >
+            <ArrowLeft size={16} />
+            <span>{isKm ? 'ត្រឡប់ទៅបញ្ជីមុខម្ហូប' : 'Back to Menu'}</span>
+          </Link>
 
-      <div className="container section">
-        {/* Search Box */}
-        <div style={{ maxWidth: '640px', margin: '0 auto var(--space-2xl)' }}>
-          <form onSubmit={handleSearch} className="card" style={{ padding: 'var(--space-md)' }}>
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <div style={{ position: 'relative', flexGrow: 1 }}>
-                <Search size={18} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-light)' }} />
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder={t('track.placeholder')}
-                  value={inputOrderId}
-                  onChange={(e) => setInputOrderId(e.target.value)}
-                  style={{ paddingLeft: '38px' }}
-                />
-              </div>
-              <Button variant="primary" type="submit" icon={<Search size={16} />}>
-                {t('track.track_btn')}
-              </Button>
+          {searchedOrder && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchedOrder(null);
+                setSearched(false);
+                setInputOrderId('');
+                setSearchParams({});
+              }}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: 'var(--color-primary)',
+                cursor: 'pointer',
+                fontSize: '0.85rem',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                fontWeight: 600
+              }}
+            >
+              <Search size={14} />
+              <span>{isKm ? 'ស្វែងរកលេខកូដផ្សេងទៀត' : 'Track another order'}</span>
+            </button>
+          )}
+        </div>
+
+        {/* Search Box & Header (Only shown when no order is actively displayed) */}
+        {!searchedOrder && (
+          <>
+            <div style={{ textAlign: 'center', marginBottom: 'var(--space-lg)' }}>
+              <h1 style={{ color: 'var(--color-primary-dark)', fontSize: '1.8rem', fontWeight: 800, marginBottom: '6px' }}>
+                {t('track.title')}
+              </h1>
+              <p style={{ color: 'var(--color-text-muted)', fontSize: '0.92rem', margin: 0 }}>
+                {t('track.subtitle')}
+              </p>
             </div>
 
-            {/* Helper chips */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '10px', fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
-              <span>Sample Orders:</span>
-              {orders.slice(0, 3).map((o) => (
-                <button
-                  key={o.id}
-                  type="button"
-                  onClick={() => {
-                    setInputOrderId(o.id);
-                    setSearchParams({ id: o.id });
-                  }}
-                  style={{ color: 'var(--color-primary)', textDecoration: 'underline', fontWeight: 600 }}
+            <div style={{ maxWidth: '580px', margin: '0 auto var(--space-xl)' }}>
+              <form
+                onSubmit={handleSearch}
+                className="card"
+                style={{
+                  padding: '6px 8px 6px 14px',
+                  borderRadius: '14px',
+                  border: '1px solid rgba(139, 21, 56, 0.12)',
+                  boxShadow: '0 4px 18px rgba(0, 0, 0, 0.04)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px'
+                }}
+              >
+                <div style={{ position: 'relative', flexGrow: 1, display: 'flex', alignItems: 'center' }}>
+                  <Search size={18} style={{ position: 'absolute', left: '4px', color: '#94a3b8' }} />
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder={t('track.placeholder')}
+                    value={inputOrderId}
+                    onChange={(e) => setInputOrderId(e.target.value)}
+                    style={{
+                      paddingLeft: '32px',
+                      height: '42px',
+                      border: 'none',
+                      background: 'transparent',
+                      fontSize: '0.92rem',
+                      width: '100%'
+                    }}
+                  />
+                </div>
+                <Button
+                  variant="primary"
+                  type="submit"
+                  icon={<Search size={16} />}
+                  style={{ height: '42px', padding: '0 18px', borderRadius: '10px', fontSize: '0.88rem' }}
                 >
-                  {o.id}
-                </button>
-              ))}
+                  {t('track.track_btn')}
+                </Button>
+              </form>
             </div>
-          </form>
-        </div>
+          </>
+        )}
 
         {/* Order Details & Timeline */}
         {searched && (
@@ -187,39 +238,63 @@ export const TrackOrder = () => {
                   </div>
                 </div>
 
-                {/* Graphical Timeline */}
+                {/* Graphical Timeline with Connected Line & 9router Animation */}
                 {!isCancelled ? (
-                  <div style={{ margin: 'var(--space-2xl) 0' }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', position: 'relative' }}>
+                  <div className="order-stepper">
+                    {/* Connecting Line Track */}
+                    <div className="order-stepper__track">
+                      {/* Completed/Solid Progress Line */}
+                      <div
+                        className="order-stepper__progress"
+                        style={{ width: `${(Math.min(currentStageIdx, 3) / 3) * 100}%` }}
+                      />
+
+                      {/* Router Stream Beam & Packet on Active Segment (only when in progress) */}
+                      {currentStageIdx < 3 && (
+                        <>
+                          <div
+                            className="order-stepper__beam"
+                            style={{
+                              left: `${(currentStageIdx / 3) * 100}%`,
+                              width: `${(1 / 3) * 100}%`
+                            }}
+                          />
+                          <div
+                            className="order-stepper__packet"
+                            style={{
+                              '--packet-start': `${(currentStageIdx / 3) * 100}%`,
+                              '--packet-end': `${((currentStageIdx + 1) / 3) * 100}%`
+                            }}
+                          />
+                        </>
+                      )}
+                    </div>
+
+                    {/* Nodes Grid */}
+                    <div className="order-stepper__grid">
                       {stages.map((st, idx) => {
                         const Icon = st.icon;
                         const isDone = idx <= currentStageIdx;
                         const isCurrent = idx === currentStageIdx;
                         return (
-                          <div key={st.key} style={{ textAlign: 'center', position: 'relative' }}>
+                          <div key={st.key} className="order-stepper__step">
                             <div
-                              style={{
-                                width: '48px',
-                                height: '48px',
-                                borderRadius: '50%',
-                                backgroundColor: isDone ? 'var(--color-primary)' : 'var(--color-bg-subtle)',
-                                color: isDone ? '#fff' : 'var(--color-text-light)',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                margin: '0 auto 10px',
-                                border: isCurrent ? '3px solid var(--color-secondary)' : 'none',
-                                boxShadow: isCurrent ? '0 0 0 4px rgba(197, 155, 39, 0.25)' : 'none',
-                                transition: 'all 0.3s ease'
-                              }}
+                              className={`order-stepper__node ${
+                                isCurrent
+                                  ? 'order-stepper__node--current'
+                                  : isDone
+                                  ? 'order-stepper__node--done'
+                                  : ''
+                              }`}
                             >
                               <Icon size={22} />
                             </div>
-                            <div style={{ fontWeight: isDone ? 700 : 500, fontSize: '0.85rem', color: isDone ? 'var(--color-text-main)' : 'var(--color-text-light)' }}>
+                            <div
+                              className={`order-stepper__label ${
+                                isDone ? 'order-stepper__label--done' : 'order-stepper__label--pending'
+                              }`}
+                            >
                               {st.title}
-                            </div>
-                            <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', marginTop: '2px', display: 'none' }}>
-                              {st.desc}
                             </div>
                           </div>
                         );

@@ -37,3 +37,8 @@ coverage/
 # Local Raw Assets
 ALL FOOD/
 ALL FOOD
+
+# Antigravity agent & custom skills
+.agent/
+.agents/
+

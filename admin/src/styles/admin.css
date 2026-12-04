@@ -650,15 +650,13 @@ input[type="radio"] {
 .delete-modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.65);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(15, 23, 42, 0.6);
   z-index: 1100;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 1rem;
-  animation: deleteFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: deleteFadeIn 0.1s ease-out forwards;
 }
 
 @keyframes deleteFadeIn {
@@ -669,23 +667,23 @@ input[type="radio"] {
 .delete-modal-card {
   position: relative;
   background: #ffffff;
-  border-radius: 24px;
-  max-width: 440px;
+  border-radius: 20px;
+  max-width: 420px;
   width: 100%;
-  padding: 2rem 1.75rem 1.75rem;
-  box-shadow: 0 25px 60px -12px rgba(15, 23, 42, 0.35), 0 0 0 1px rgba(226, 232, 240, 0.8);
+  padding: 1.75rem 1.5rem 1.5rem;
+  box-shadow: 0 20px 50px -10px rgba(15, 23, 42, 0.35);
   text-align: center;
-  animation: deleteScaleUp 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  animation: deleteScaleUp 0.12s ease-out forwards;
 }
 
 @keyframes deleteScaleUp {
   0% {
     opacity: 0;
-    transform: scale(0.88) translateY(12px);
+    transform: scale(0.95);
   }
   100% {
     opacity: 1;
-    transform: scale(1) translateY(0);
+    transform: scale(1);
   }
 }
 
