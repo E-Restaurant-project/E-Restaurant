@@ -676,39 +676,12 @@ export const Checkout = () => {
         )}
 
         <form onSubmit={handlePlaceOrder} className="checkout-layout">
-          {/* Left: Customer Information & Dining Details */}
+          {/* Left: Customer Information & Delivery Details */}
           <div className="checkout-left">
-            {/* 1. Dining Option Selector (Delivery vs Pickup Only) */}
             <div className="checkout-section">
               <h3 className="checkout-section__title">
                 <Truck size={20} />
-                <span>{t('checkout.order_type')}</span>
-              </h3>
-
-              <div className="order-type-selector" style={{ gridTemplateColumns: '1fr 1fr' }}>
-                <div
-                  className={`order-type-btn ${orderType === 'delivery' ? 'order-type-btn--active' : ''}`}
-                  onClick={() => setOrderType('delivery')}
-                >
-                  <Truck size={26} />
-                  <span style={{ fontWeight: 600 }}>{t('checkout.delivery')}</span>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>Within 20 - 35 mins</span>
-                </div>
-                <div
-                  className={`order-type-btn ${orderType === 'pickup' ? 'order-type-btn--active' : ''}`}
-                  onClick={() => setOrderType('pickup')}
-                >
-                  <ShoppingBag size={26} />
-                  <span style={{ fontWeight: 600 }}>{t('checkout.pickup')}</span>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>BKK1 Kitchen Hub</span>
-                </div>
-              </div>
-            </div>
-
-            {/* 2. Customer Information */}
-            <div className="checkout-section">
-              <h3 className="checkout-section__title">
-                <span>{t('checkout.customer_info')}</span>
+                <span>{isKm ? 'ព័ត៌មានដឹកជញ្ជូន និងអតិថិជន' : 'Delivery & Customer Details'}</span>
               </h3>
 
               {!customerUser ? (
@@ -766,52 +739,34 @@ export const Checkout = () => {
                 {errors.email && <span className="form-error">{errors.email}</span>}
               </div>
 
-              {/* Conditional Delivery Address with District */}
-              {orderType === 'delivery' && (
-                <>
-                  <div className="form-group">
-                    <label className="form-label form-label--required">{t('checkout.district')}</label>
-                    <select
-                      className="form-select"
-                      value={formData.district}
-                      onChange={(e) => handleInputChange('district', e.target.value)}
-                    >
-                      {PHNOM_PENH_DISTRICTS.map((dist) => (
-                        <option key={dist} value={dist}>
-                          {dist}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+              {/* Delivery District */}
+              <div className="form-group">
+                <label className="form-label form-label--required">{t('checkout.district')}</label>
+                <select
+                  className="form-select"
+                  value={formData.district}
+                  onChange={(e) => handleInputChange('district', e.target.value)}
+                >
+                  {PHNOM_PENH_DISTRICTS.map((dist) => (
+                    <option key={dist} value={dist}>
+                      {dist}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-                  <div className="form-group">
-                    <label className="form-label form-label--required">{t('checkout.delivery_address')}</label>
-                    <textarea
-                      rows={2}
-                      className={`form-textarea ${errors.address ? 'form-textarea--error' : ''}`}
-                      value={formData.address}
-                      onChange={(e) => handleInputChange('address', e.target.value)}
-                      placeholder={isKm ? 'ផ្ទះលេខ, ផ្លូវ, សង្កាត់, ចំណាំទីតាំង (ឧ. ជិតវិមានឯករាជ្យ)...' : 'House/Street/Building, Landmark details...'}
-                    />
-                    {errors.address && <span className="form-error">{errors.address}</span>}
-                  </div>
-                </>
-              )}
-
-              {orderType === 'pickup' && (
-                <div className="form-group">
-                  <label className="form-label form-label--required">{t('checkout.pickup_time')}</label>
-                  <input
-                    type="time"
-                    className="form-input"
-                    value={formData.pickupTime}
-                    onChange={(e) => handleInputChange('pickupTime', e.target.value)}
-                  />
-                  <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', marginTop: '4px' }}>
-                    Pick up directly at Phum Yeung Kitchen Hub, BKK1, Phnom Penh
-                  </span>
-                </div>
-              )}
+              {/* Detailed Delivery Address */}
+              <div className="form-group">
+                <label className="form-label form-label--required">{t('checkout.delivery_address')}</label>
+                <textarea
+                  rows={2}
+                  className={`form-textarea ${errors.address ? 'form-textarea--error' : ''}`}
+                  value={formData.address}
+                  onChange={(e) => handleInputChange('address', e.target.value)}
+                  placeholder={isKm ? 'ផ្ទះលេខ, ផ្លូវ, សង្កាត់, ចំណាំទីតាំង (ឧ. ជិតវិមានឯករាជ្យ)...' : 'House/Street/Building, Landmark details...'}
+                />
+                {errors.address && <span className="form-error">{errors.address}</span>}
+              </div>
 
               {/* Special delivery notes */}
               <div className="form-group">
@@ -953,7 +908,9 @@ export const Checkout = () => {
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px', fontSize: '0.9rem' }}>
                   <span>{t('cart.delivery_fee')}:</span>
-                  <span>{deliveryFee === 0 ? t('cart.free_delivery') : formatCurrency(deliveryFee)}</span>
+                  <span style={{ fontWeight: deliveryFee === 0 ? 700 : 500, color: deliveryFee === 0 ? '#15803d' : 'inherit' }}>
+                    {deliveryFee === 0 ? t('cart.free_delivery') : formatCurrency(deliveryFee)}
+                  </span>
                 </div>
                 {discount > 0 && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px', color: 'var(--color-accent)', fontSize: '0.9rem' }}>

@@ -166,13 +166,16 @@ export const AdminMenu = () => {
     );
   };
 
-  const handleConfirmDelete = async () => {
+  const handleConfirmDelete = () => {
     if (dishToDelete) {
-      const targetId = dishToDelete.dishId || dishToDelete.id || dishToDelete._id;
-      await deleteDish(targetId);
-      showToast(isKm ? 'បានលុបមុខម្ហូបជោគជ័យ!' : 'Dish deleted successfully!', 'info');
+      const target = dishToDelete;
+      const targetId = target.dishId || target.id || target._id;
+      // Close modal instantly and toast right away - 0ms delay!
       setIsDeleteModalOpen(false);
       setDishToDelete(null);
+      showToast(isKm ? 'បានលុបមុខម្ហូបជោគជ័យ!' : 'Dish deleted successfully!', 'info');
+      // Execute delete in background
+      deleteDish(targetId);
     }
   };
 

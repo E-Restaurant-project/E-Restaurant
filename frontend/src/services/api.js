@@ -114,8 +114,8 @@ export const apiService = {
     request('/auth/customer/reset-password', { method: 'POST', body: JSON.stringify({ email, code, newPassword }) }),
   googleLogin: async (data) =>
     request('/auth/customer/google', { method: 'POST', body: JSON.stringify(typeof data === 'string' ? { credential: data } : data) }),
-  customerLogin: async (email, password) =>
-    request('/auth/customer/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  customerLogin: async (identifier, password) =>
+    request('/auth/customer/login', { method: 'POST', body: JSON.stringify({ identifier, email: identifier, password }) }),
   updateCustomerProfile: async (profileData) =>
     request('/auth/profile', { method: 'PUT', body: JSON.stringify(profileData) }),
 

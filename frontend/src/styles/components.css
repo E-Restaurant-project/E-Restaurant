@@ -175,6 +175,11 @@
   transition: all var(--transition-fast);
 }
 
+.form-textarea {
+  resize: vertical !important;
+  min-height: 64px;
+}
+
 .form-input,
 .form-select {
   height: 46px;
@@ -286,34 +291,24 @@
   }
 }
 
-/* List with Viscous "Oil-like" Momentum Scrollbar */
+/* List with Viscous "Oil-like" Momentum Scrollbar (Scrollable with hidden scrollbar) */
 .custom-select-list {
   max-height: 240px;
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
 }
 
-/* Thick, liquid, viscous scrollbar styling */
+/* Hide scrollbar completely while maintaining full smooth scroll functionality */
+.custom-select-list::-webkit-scrollbar,
 .custom-scroll-oil::-webkit-scrollbar {
-  width: 6px;
-}
-
-.custom-scroll-oil::-webkit-scrollbar-track {
-  background: rgba(0, 0, 0, 0.03);
-  border-radius: 10px;
-  margin: 4px 0;
-}
-
-.custom-scroll-oil::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 10px;
-  transition: background-color 0.2s ease;
-}
-
-.custom-scroll-oil::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: transparent !important;
 }
 
 /* Options */
@@ -890,10 +885,10 @@
   border-top: 1px solid rgba(255, 255, 255, 0.1);
   padding-top: var(--space-lg);
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-start;
   align-items: center;
   font-size: 0.875rem;
-  color: #8c837b;
+  color: rgba(255, 255, 255, 0.85);
 }
 
 /* Modal */
@@ -1170,7 +1165,8 @@
   .footer__bottom {
     flex-direction: column;
     gap: var(--space-sm);
-    text-align: center;
+    text-align: left;
+    align-items: flex-start;
   }
 }
 

@@ -395,6 +395,7 @@ export const RestaurantProvider = ({ children }) => {
 
   const deleteDish = async (id) => {
     const admin = getCurrentAdmin();
+    // Instant optimistic removal from UI
     setDishes((prev) => prev.filter((dish) => dish.id !== id && dish.dishId !== id));
     try {
       await apiService.deleteDish(id, {
@@ -402,7 +403,8 @@ export const RestaurantProvider = ({ children }) => {
         adminEmail: admin.adminEmail,
         adminId: admin.adminId
       });
-      await refreshData();
+      // Refresh in background
+      refreshData();
     } catch (err) {
       console.warn('[RestaurantContext] deleteDish error:', err);
     }

@@ -286,34 +286,24 @@
   }
 }
 
-/* List with Viscous "Oil-like" Momentum Scrollbar */
+/* List with Viscous "Oil-like" Momentum Scrollbar (Scrollable with hidden scrollbar) */
 .custom-select-list {
   max-height: 240px;
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
 }
 
-/* Thick, liquid, viscous scrollbar styling */
+/* Hide scrollbar completely while maintaining full smooth scroll functionality */
+.custom-select-list::-webkit-scrollbar,
 .custom-scroll-oil::-webkit-scrollbar {
-  width: 6px;
-}
-
-.custom-scroll-oil::-webkit-scrollbar-track {
-  background: rgba(0, 0, 0, 0.03);
-  border-radius: 10px;
-  margin: 4px 0;
-}
-
-.custom-scroll-oil::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 10px;
-  transition: background-color 0.2s ease;
-}
-
-.custom-scroll-oil::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: transparent !important;
 }
 
 /* Options */
@@ -775,20 +765,21 @@
 }
 
 /* ========================================================
-   Modern Top-Center Toast Notifications
+   Modern Compact Top-Right Toast Notifications
    ======================================================== */
 .toast-container-top {
   position: fixed;
-  top: 24px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 9999;
+  top: 20px;
+  right: 24px;
+  left: auto;
+  transform: none;
+  z-index: 99999;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  width: calc(100% - 32px);
-  max-width: 520px;
+  align-items: flex-end;
+  gap: 10px;
+  width: auto;
+  max-width: 420px;
   pointer-events: none;
 }
 
@@ -798,33 +789,35 @@
   overflow: hidden;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 14px 18px;
-  border-radius: 18px;
-  background: rgba(15, 23, 42, 0.94);
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.96);
   color: #ffffff;
-  box-shadow: 0 20px 45px -10px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  width: 100%;
-  animation: toastSlideDown 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  box-shadow: 0 12px 32px -4px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  width: auto;
+  min-width: 280px;
+  max-width: 380px;
+  animation: toastSlideInRight 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-@keyframes toastSlideDown {
+@keyframes toastSlideInRight {
   0% {
     opacity: 0;
-    transform: translateY(-28px) scale(0.94);
+    transform: translateX(40px) scale(0.95);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateX(0) scale(1);
   }
 }
 
 .toast-modern__icon-wrap {
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;

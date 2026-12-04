@@ -14,7 +14,6 @@ import { useRestaurant } from '../hooks/useRestaurant';
 import { useCart } from '../hooks/useCart';
 import { DishCard } from '../components/menu/DishCard';
 import { Button } from '../components/common/Button';
-import { Badge } from '../components/common/Badge';
 import { isNonSpicyCategory } from '../data/menu';
 import { getImageUrl } from '../config/api';
 import { getEffectiveDiscount, getDiscountedPrice, getDiscountedPriceKHR } from '../utils/discount';
@@ -82,15 +81,15 @@ export const ItemDetail = () => {
 
   return (
     <div className="item-detail-page section">
-      <div className="container">
+      <div className="container item-detail-container">
         {/* Back Link */}
         <button
           type="button"
           className="btn btn--ghost btn--sm"
           onClick={() => navigate(-1)}
-          style={{ marginBottom: 'var(--space-md)' }}
+          style={{ marginBottom: '8px', padding: '4px 8px', fontSize: '0.85rem' }}
         >
-          <ArrowLeft size={18} />
+          <ArrowLeft size={16} />
           <span>{t('detail.back_to_menu')}</span>
         </button>
 
@@ -113,18 +112,6 @@ export const ItemDetail = () => {
 
           {/* Right: Dish Info & Customization */}
           <div className="detail-info">
-            <div style={{ display: 'flex', gap: '8px', marginBottom: 'var(--space-xs)' }}>
-              {dish.featured && (
-                <Badge variant="gold">
-                  <Star size={12} fill="currentColor" />
-                  <span>{t('featured.badge')}</span>
-                </Badge>
-              )}
-              <Badge variant="info">
-                <span>{categoryLabel}</span>
-              </Badge>
-            </div>
-
             <h1 className="detail-info__title">{name}</h1>
 
             <div className="detail-info__meta">
@@ -190,19 +177,20 @@ export const ItemDetail = () => {
             )}
 
             {/* Customization Options */}
-            <div className="card" style={{ padding: 'var(--space-md)', marginBottom: 'var(--space-lg)' }}>
+            <div style={{ marginBottom: '10px' }}>
               {/* Spice Level */}
               {showSpiceLevel && (
-                <div className="form-group" style={{ marginBottom: 'var(--space-md)' }}>
-                  <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Flame size={16} color="var(--color-danger)" />
+                <div className="form-group" style={{ marginBottom: '8px' }}>
+                  <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.82rem', marginBottom: '4px' }}>
+                    <Flame size={14} color="var(--color-danger)" />
                     <span>{t('detail.spice_level')}</span>
                   </label>
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                     {['none', 'mild', 'medium', 'hot'].map((lvl) => (
                       <button
                         key={lvl}
                         type="button"
+                        style={{ padding: '2px 8px', fontSize: '0.78rem' }}
                         className={`btn btn--sm ${spiceLevel === lvl ? 'btn--primary' : 'btn--outline'}`}
                         onClick={() => setSpiceLevel(lvl)}
                       >
@@ -215,10 +203,11 @@ export const ItemDetail = () => {
 
               {/* Special Instructions */}
               <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label">{t('detail.special_notes')}</label>
+                <label className="form-label" style={{ fontSize: '0.88rem', marginBottom: '6px', fontWeight: 600 }}>{t('detail.special_notes')}</label>
                 <input
                   type="text"
                   className="form-input"
+                  style={{ height: '42px', fontSize: '0.9rem', padding: '8px 12px', backgroundColor: '#ffffff' }}
                   placeholder={t('detail.notes_placeholder')}
                   value={specialNotes}
                   onChange={(e) => setSpecialNotes(e.target.value)}
@@ -227,17 +216,18 @@ export const ItemDetail = () => {
             </div>
 
             {/* Add to Cart Actions */}
-            <div className="detail-info__actions">
-              <div className="qty-control" style={{ height: '48px' }}>
+            <div className="detail-info__actions" style={{ marginTop: '12px' }}>
+              <div className="qty-control" style={{ height: '46px' }}>
                 <button
                   type="button"
                   className="qty-control__btn"
                   onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                   aria-label="Decrease quantity"
+                  style={{ padding: '6px 14px' }}
                 >
-                  <Minus size={18} />
+                  <Minus size={16} />
                 </button>
-                <span className="qty-control__val" style={{ minWidth: '46px', fontSize: '1.1rem' }}>
+                <span className="qty-control__val" style={{ minWidth: '40px', fontSize: '1.05rem' }}>
                   {quantity}
                 </span>
                 <button
@@ -245,18 +235,19 @@ export const ItemDetail = () => {
                   className="qty-control__btn"
                   onClick={() => setQuantity((q) => q + 1)}
                   aria-label="Increase quantity"
+                  style={{ padding: '6px 14px' }}
                 >
-                  <Plus size={18} />
+                  <Plus size={16} />
                 </button>
               </div>
 
               <Button
                 variant="primary"
-                size="lg"
+                size="md"
                 onClick={handleAddToCart}
                 className={justAdded ? 'btn--just-added' : ''}
-                icon={justAdded ? <CheckCircle2 size={20} /> : <ShoppingBag size={20} />}
-                style={{ flexGrow: 1 }}
+                icon={justAdded ? <CheckCircle2 size={18} /> : <ShoppingBag size={18} />}
+                style={{ flexGrow: 1, height: '46px', fontSize: '1rem' }}
               >
                 {justAdded
                   ? (isKm ? 'បានបញ្ចូលក្នុងកន្ត្រក!' : 'Added to Cart!')
@@ -269,11 +260,11 @@ export const ItemDetail = () => {
 
         {/* Related Dishes */}
         {relatedDishes.length > 0 && (
-          <div style={{ marginTop: 'var(--space-3xl)' }}>
-            <h3 style={{ marginBottom: 'var(--space-lg)', color: 'var(--color-primary-dark)' }}>
+          <div style={{ marginTop: '22px' }}>
+            <h3 style={{ marginBottom: '12px', fontSize: '1.2rem', color: 'var(--color-primary-dark)' }}>
               {t('detail.related_title')}
             </h3>
-            <div className="menu-grid">
+            <div className="item-detail-related-grid">
               {relatedDishes.map((rDish) => (
                 <DishCard key={rDish.id} dish={rDish} />
               ))}

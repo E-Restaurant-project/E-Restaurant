@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { Utensils, RotateCcw, ArrowUp, X, Search } from 'lucide-react';
+import { useSearchParams, useNavigate } from 'react-router-dom';
+import { Utensils, ArrowUp, X, Search, Truck } from 'lucide-react';
 import { useLanguage } from '../hooks/useLanguage';
 import { useRestaurant } from '../hooks/useRestaurant';
 import { DishCard } from '../components/menu/DishCard';
@@ -13,9 +13,11 @@ export const Menu = () => {
   const { t, language } = useLanguage();
   const { dishes, allCategories, isLoadingDishes, storeSettings } = useRestaurant();
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const isKm = language === 'km';
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [trackOrderId, setTrackOrderId] = useState('');
   const [activeCategory, setActiveCategory] = useState(searchParams.get('category') || 'all');
   const [spiceFilter, setSpiceFilter] = useState('all');
   const [sortBy, setSortBy] = useState('featured');
@@ -229,6 +231,58 @@ export const Menu = () => {
                 })}
             </div>
           </div>
+
+          {/* Quick Track Order Widget (Below Categories) */}
+          <div className="menu-sidebar__card menu-track-widget" style={{ marginTop: '14px', padding: '14px 16px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px', color: 'var(--color-primary-dark)', fontWeight: 700, fontSize: '0.92rem' }}>
+              <Truck size={17} color="var(--color-primary)" />
+              <span>{isKm ? 'តាមដានការកុម្ម៉ង់' : 'Track Order'}</span>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (trackOrderId.trim()) {
+                  navigate(`/track-order?id=${encodeURIComponent(trackOrderId.trim())}`);
+                }
+              }}
+              style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}
+            >
+              <div style={{ position: 'relative' }}>
+                <input
+                  type="text"
+                  className="form-input"
+                  style={{
+                    height: '38px',
+                    fontSize: '0.84rem',
+                    paddingLeft: '32px',
+                    backgroundColor: '#fff',
+                    borderRadius: '8px',
+                    borderColor: 'var(--color-border)'
+                  }}
+                  placeholder={isKm ? 'លេខកូដ (ឧ. PY-ORD-...)' : 'Order ID (PY-ORD-...)'}
+                  value={trackOrderId}
+                  onChange={(e) => setTrackOrderId(e.target.value)}
+                />
+                <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+              </div>
+              <button
+                type="submit"
+                className="btn btn--primary btn--sm"
+                style={{
+                  width: '100%',
+                  height: '36px',
+                  fontSize: '0.84rem',
+                  fontWeight: 600,
+                  borderRadius: '8px',
+                  justifyContent: 'center',
+                  gap: '6px'
+                }}
+              >
+                <Truck size={14} />
+                <span>{isKm ? 'ស្វែងរកស្ថានភាព' : 'Track Order'}</span>
+              </button>
+            </form>
+          </div>
         </aside>
 
         {/* Right Main Content Area */}
@@ -281,12 +335,6 @@ export const Menu = () => {
                     <X size={12} />
                   </button>
                 </span>
-              )}
-
-              {(searchQuery || activeCategory !== 'all') && (
-                <Button variant="ghost" size="sm" onClick={handleResetFilters} icon={<RotateCcw size={13} />}>
-                  {t('menu.reset_filter')}
-                </Button>
               )}
             </div>
           </div>

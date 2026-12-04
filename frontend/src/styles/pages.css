@@ -140,6 +140,11 @@
   z-index: 20;
 }
 
+.menu-sidebar {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 .menu-sidebar__card {
   background: #ffffff;
   border-radius: var(--radius-xl, 16px);
@@ -366,6 +371,8 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
   overflow: hidden;
   transition: transform 0.22s ease, box-shadow 0.22s ease;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .dish-card:hover {
@@ -378,6 +385,9 @@
   aspect-ratio: 16 / 10.2;
   overflow: hidden;
   background-color: var(--color-bg-subtle);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
 }
 
 .dish-card__img {
@@ -385,6 +395,10 @@
   height: 100%;
   object-fit: cover;
   transition: transform var(--transition-slow);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
 }
 
 .dish-card:hover .dish-card__img {
@@ -1037,61 +1051,111 @@
 }
 
 /* Item Detail Page */
+.item-detail-page {
+  padding-top: 12px !important;
+  padding-bottom: 24px !important;
+}
+
+.item-detail-container {
+  max-width: 1040px !important;
+  margin: 0 auto;
+}
+
 .detail-layout {
   display: grid;
-  grid-template-columns: 1.1fr 1fr;
-  gap: var(--space-2xl);
-  margin-top: var(--space-lg);
+  grid-template-columns: 360px 1fr;
+  gap: 28px;
+  margin-top: 6px;
   align-items: start;
+  background: #ffffff;
+  padding: 22px 24px;
+  border-radius: 18px;
+  box-shadow: 0 4px 22px rgba(0, 0, 0, 0.05);
+  border: 1px solid rgba(139, 21, 56, 0.08);
+}
+
+.detail-gallery {
+  width: 100%;
 }
 
 .detail-gallery__main {
-  border-radius: var(--radius-xl);
+  border-radius: 14px;
   overflow: hidden;
-  box-shadow: var(--shadow-lg);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
   aspect-ratio: 4/3;
+  max-height: 270px;
+  background-color: var(--color-bg-subtle);
 }
 
 .detail-gallery__img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform 0.3s ease;
+}
+
+.detail-gallery__img:hover {
+  transform: scale(1.02);
 }
 
 .detail-info__title {
   color: var(--color-primary-dark);
-  margin-bottom: var(--space-xs);
+  font-size: 1.65rem;
+  margin-bottom: 4px;
+  line-height: 1.3;
 }
 
 .detail-info__meta {
   display: flex;
   align-items: center;
   gap: var(--space-md);
-  margin-bottom: var(--space-md);
+  margin-bottom: 6px;
+  font-size: 0.9rem;
 }
 
 .detail-info__price {
   display: flex;
   align-items: baseline;
   gap: 8px;
-  margin-bottom: var(--space-md);
+  margin-bottom: 12px;
 }
 
 .detail-info__price-usd {
-  font-size: 2rem;
+  font-size: 1.55rem;
   font-weight: 800;
   color: var(--color-primary);
 }
 
 .detail-info__price-khr {
-  font-size: 1.1rem;
+  font-size: 1.05rem;
   color: var(--color-text-muted);
 }
 
 .detail-info__desc {
-  font-size: 1.05rem;
-  line-height: 1.8;
-  margin-bottom: var(--space-lg);
+  font-size: 0.95rem;
+  line-height: 1.6;
+  margin-bottom: 12px;
+}
+
+.item-detail-related-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  width: 100%;
+}
+
+@media (max-width: 860px) {
+  .item-detail-related-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+}
+
+@media (max-width: 520px) {
+  .item-detail-related-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
 }
 
 .detail-info__tags {
@@ -2136,11 +2200,18 @@
   /* Item Detail */
   .detail-layout {
     grid-template-columns: 1fr;
-    gap: var(--space-lg);
+    gap: var(--space-md);
+    padding: 16px;
+    border-radius: 16px;
+  }
+
+  .detail-gallery__main {
+    max-height: 240px;
+    max-width: 100%;
   }
 
   .detail-gallery__img {
-    max-height: 320px;
+    max-height: 240px;
     object-fit: cover;
   }
 
@@ -3182,4 +3253,602 @@
   background-color: #f8fafc;
   border-color: #cbd5e1;
   box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+}
+
+/* ==========================================================================
+   Order Tracking Stepper with Router-Style Pulse & Signal Flow
+   ========================================================================== */
+.order-stepper {
+  position: relative;
+  margin: var(--space-2xl) 0 var(--space-xl);
+  padding: 0 8px;
+}
+
+.order-stepper__track {
+  position: absolute;
+  top: 24px;
+  left: 12.5%;
+  right: 12.5%;
+  height: 4px;
+  background-color: #e2e8f0;
+  border-radius: 999px;
+  transform: translateY(-50%);
+  z-index: 1;
+}
+
+.order-stepper__progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  background: linear-gradient(90deg, var(--color-primary, #8b1538), #c59b27);
+  border-radius: 999px;
+  transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 0 8px rgba(197, 155, 39, 0.35);
+}
+
+/* Flow beam along the active segment */
+.order-stepper__beam {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(197, 155, 39, 0.8),
+    rgba(197, 155, 39, 0.8) 6px,
+    transparent 6px,
+    transparent 12px
+  );
+  border-radius: 999px;
+  animation: routerBeamStream 1s linear infinite;
+}
+
+/* Animated Flow Packet (like 9router signal packet) */
+.order-stepper__packet {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid #c59b27;
+  box-shadow: 0 0 10px #c59b27, 0 0 4px #8b1538;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  animation: routerPacketMove 2s ease-in-out infinite;
+}
+
+@keyframes routerPacketMove {
+  0% {
+    left: var(--packet-start, 0%);
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.6);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.15);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    left: var(--packet-end, 100%);
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.6);
+  }
+}
+
+@keyframes routerBeamStream {
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: 24px 0;
+  }
+}
+
+/* Stepper Grid of Nodes */
+.order-stepper__grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  position: relative;
+  z-index: 2;
+}
+
+.order-stepper__step {
+  text-align: center;
+  position: relative;
+  user-select: none;
+}
+
+.order-stepper__node {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  margin: 0 auto 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  background-color: #f8fafc;
+  color: #94a3b8;
+  border: 2px solid #e2e8f0;
+  transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  z-index: 2;
+}
+
+.order-stepper__node--done {
+  background-color: var(--color-primary, #8b1538);
+  border-color: var(--color-primary, #8b1538);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(139, 21, 56, 0.22);
+}
+
+/* Current Active Node with Router Radar Ping */
+.order-stepper__node--current {
+  background-color: var(--color-primary, #8b1538);
+  border-color: #c59b27;
+  color: #ffffff;
+  border-width: 3px;
+  animation: routerNodePing 2s ease-in-out infinite;
+}
+
+@keyframes routerNodePing {
+  0% {
+    box-shadow: 0 0 0 0 rgba(197, 155, 39, 0.7), 0 0 0 0 rgba(139, 21, 56, 0.4);
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(197, 155, 39, 0), 0 0 0 16px rgba(139, 21, 56, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(197, 155, 39, 0), 0 0 0 0 rgba(139, 21, 56, 0);
+    transform: scale(1);
+  }
+}
+
+.order-stepper__label {
+  font-size: 0.85rem;
+  line-height: 1.35;
+  transition: color 0.3s ease;
+}
+
+.order-stepper__label--done {
+  font-weight: 700;
+  color: var(--color-text-main, #1e293b);
+}
+
+.order-stepper__label--pending {
+  font-weight: 500;
+  color: #94a3b8;
+}
+
+/* Small mobile responsiveness */
+@media (max-width: 560px) {
+  .order-stepper__node {
+    width: 40px;
+    height: 40px;
+  }
+  .order-stepper__track {
+    top: 20px;
+  }
+  .order-stepper__label {
+    font-size: 0.75rem;
+  }
+}
+
+/* ==========================================================================
+   Real Physical 3D Cambodian Heritage Book (Page Turning Engine)
+   ========================================================================== */
+.physical-book-wrapper {
+  margin: var(--space-xl) auto var(--space-3xl);
+  padding: 0 20px;
+  max-width: 980px;
+  perspective: 2500px;
+}
+
+.physical-book {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-height: 520px;
+  border-radius: 8px;
+  transform-style: preserve-3d;
+  user-select: none;
+  cursor: grab;
+  /* Natural warm paper shadow without black borders */
+  box-shadow:
+    0 18px 45px -8px rgba(0, 0, 0, 0.12),
+    0 0 0 1px rgba(0, 0, 0, 0.05);
+}
+
+.physical-book:active {
+  cursor: grabbing;
+}
+
+/* Antique leather book cover casing removed */
+.physical-book__cover {
+  display: none !important;
+}
+
+/* ========================================================
+   Natural Dynamic Paper Thickness (ធម្មជាតិសៀវភៅពិត)
+   ======================================================== */
+.physical-book__edge-stack {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.physical-book__edge-stack--left {
+  left: 0;
+}
+
+.physical-book__edge-stack--right {
+  right: 0;
+}
+
+.physical-book__edge-sheet {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 14px;
+  transition: all 0.4s ease-out;
+  pointer-events: none;
+}
+
+.physical-book__edge-stack--right .physical-book__edge-sheet {
+  border-radius: 0 8px 8px 0;
+  background: linear-gradient(to right, #fbf7ee 0%, #f4eddc 100%);
+  box-shadow: 1px 1px 3px rgba(0, 0, 0, 0.05), 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+.physical-book__edge-stack--left .physical-book__edge-sheet {
+  border-radius: 8px 0 0 8px;
+  background: linear-gradient(to left, #fbf7ee 0%, #f4eddc 100%);
+  box-shadow: -1px 1px 3px rgba(0, 0, 0, 0.05), 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+/* Clean Natural Center Seam (ទទេស្អាតធម្មជាតិ គ្មានកង គ្មានខ្សែបូ) */
+.physical-book__seam {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  transform: translateX(-50%);
+  background: rgba(0, 0, 0, 0.07);
+  box-shadow: 0 0 6px 1px rgba(0, 0, 0, 0.03);
+  z-index: 10;
+  pointer-events: none;
+}
+
+/* Static Left & Right Sides (Underneath pages) */
+.physical-book__side {
+  width: 50%;
+  min-height: 520px;
+  z-index: 3;
+  position: relative;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.physical-book__side--left {
+  background: linear-gradient(to right, #fbf7ee 0%, #fdfbf5 88%, #f4eddc 100%);
+  border-right: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 8px 0 0 8px;
+}
+
+.physical-book__side--right {
+  background: linear-gradient(to left, #fbf7ee 0%, #fdfbf5 88%, #f4eddc 100%);
+  border-radius: 0 8px 8px 0;
+}
+
+/* ========================================================
+   THE 3D FLIPPER LEAF (Rotating Page in Air)
+   ======================================================== */
+.physical-book__flipper {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  transform-style: preserve-3d;
+  z-index: 15;
+  pointer-events: none;
+}
+
+.physical-book__flipper--next {
+  left: 50%;
+  transform-origin: left center;
+  animation: bookFlipNext 0.7s cubic-bezier(0.645, 0.045, 0.355, 1) forwards;
+}
+
+.physical-book__flipper--prev {
+  left: 0;
+  transform-origin: right center;
+  animation: bookFlipPrev 0.7s cubic-bezier(0.645, 0.045, 0.355, 1) forwards;
+}
+
+@keyframes bookFlipNext {
+  0% {
+    transform: rotateY(0deg);
+  }
+  100% {
+    transform: rotateY(-180deg);
+  }
+}
+
+@keyframes bookFlipPrev {
+  0% {
+    transform: rotateY(0deg);
+  }
+  100% {
+    transform: rotateY(180deg);
+  }
+}
+
+.physical-book__flipper-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.physical-book__flipper-face--front {
+  transform: rotateY(0deg);
+  background: linear-gradient(to left, #fbf7ee 0%, #fdfbf5 88%, #f4edd9 100%);
+  border-radius: 0 6px 6px 0;
+  z-index: 2;
+}
+
+.physical-book__flipper-face--back {
+  transform: rotateY(180deg);
+  background: linear-gradient(to right, #fbf7ee 0%, #fdfbf5 88%, #f4edd9 100%);
+  border-radius: 6px 0 0 6px;
+  z-index: 1;
+}
+
+/* Realistic Shadow Sweeps During Page Flight */
+.physical-book__flipper-shadow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.physical-book__flipper-shadow--front {
+  background: linear-gradient(to left, rgba(0, 0, 0, 0.28), transparent 60%);
+  animation: shadowSweepFront 0.7s ease-in-out forwards;
+}
+
+.physical-book__flipper-shadow--back {
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.28), transparent 60%);
+  animation: shadowSweepBack 0.7s ease-in-out forwards;
+}
+
+@keyframes shadowSweepFront {
+  0% { opacity: 0; }
+  50% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes shadowSweepBack {
+  0% { opacity: 1; }
+  50% { opacity: 0.8; }
+  100% { opacity: 0; }
+}
+
+/* ========================================================
+   BOOK LEAF CONTENT (Parchment Paper Aesthetics)
+   ======================================================== */
+.book-leaf-content {
+  padding: 32px 30px 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+  box-sizing: border-box;
+  position: relative;
+}
+
+.book-leaf-content--left {
+  border-right: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.book-leaf__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid rgba(139, 21, 56, 0.14);
+  padding-bottom: 8px;
+  margin-bottom: 16px;
+}
+
+.book-leaf__header-text {
+  font-size: 0.76rem;
+  letter-spacing: 0.8px;
+  font-weight: 700;
+  color: #78350f;
+  text-transform: uppercase;
+}
+
+.book-leaf__header-ornament {
+  color: #c59b27;
+  font-size: 0.85rem;
+}
+
+/* Vintage Mounted Photo Plate with 4 Brass Corners */
+.book-leaf__photo-plate {
+  background: #ffffff;
+  padding: 8px;
+  border-radius: 4px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.05);
+  position: relative;
+  margin-bottom: 12px;
+}
+
+.book-leaf__photo {
+  width: 100%;
+  height: 270px;
+  object-fit: cover;
+  border-radius: 2px;
+  display: block;
+}
+
+.book-leaf__corner {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #b45309;
+  z-index: 5;
+  pointer-events: none;
+}
+.book-leaf__corner--tl { top: 4px; left: 4px; border-right: none; border-bottom: none; }
+.book-leaf__corner--tr { top: 4px; right: 4px; border-left: none; border-bottom: none; }
+.book-leaf__corner--bl { bottom: 4px; left: 4px; border-right: none; border-top: none; }
+.book-leaf__corner--br { bottom: 4px; right: 4px; border-left: none; border-top: none; }
+
+.book-leaf__caption {
+  text-align: center;
+  margin-top: 4px;
+}
+
+.book-leaf__flourish {
+  color: #c59b27;
+  font-size: 0.72rem;
+  letter-spacing: 2px;
+  margin-bottom: 4px;
+}
+
+.book-leaf__caption-title {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #8b1538;
+}
+
+/* Right Leaf Typography */
+.book-leaf__body {
+  flex-grow: 1;
+}
+
+.book-leaf__title {
+  color: #8b1538;
+  font-size: 1.35rem;
+  font-weight: 800;
+  margin: 0 0 4px;
+  line-height: 1.35;
+}
+
+.book-leaf__subtitle {
+  font-size: 0.82rem;
+  color: #64748b;
+  font-weight: 600;
+  margin-bottom: 12px;
+  font-style: italic;
+}
+
+.book-leaf__prose {
+  font-size: 0.88rem;
+  line-height: 1.8;
+  color: #292524;
+  margin-bottom: 16px;
+  text-align: justify;
+}
+
+.book-leaf__lead-word {
+  display: inline;
+  font-size: 1.18rem;
+  font-weight: 800;
+  color: #8b1538;
+  letter-spacing: 0.2px;
+  line-height: 1.6;
+  margin-right: 4px;
+}
+
+/* Notes Box */
+.book-leaf__notes {
+  background: rgba(197, 155, 39, 0.08);
+  border-left: 3px solid #c59b27;
+  padding: 10px 12px;
+  border-radius: 0 6px 6px 0;
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: #451a03;
+}
+
+.book-leaf__note-label {
+  font-weight: 700;
+  color: #78350f;
+}
+
+.book-leaf__note-val {
+  color: #44403c;
+}
+
+/* Footer Page Number */
+.book-leaf__footer {
+  margin-top: 14px;
+  font-size: 0.75rem;
+  color: #78716c;
+  font-weight: 700;
+  font-family: serif, sans-serif;
+}
+
+.book-leaf__footer--left {
+  text-align: left;
+}
+
+.book-leaf__footer--right {
+  text-align: right;
+}
+
+/* Dog-ear removed as requested */
+
+.physical-book__hint {
+  text-align: center;
+  margin-top: 14px;
+  font-size: 0.82rem;
+  color: #78716c;
+  font-style: italic;
+}
+
+/* Mobile responsive */
+@media (max-width: 768px) {
+  .physical-book {
+    flex-direction: column;
+    min-height: auto;
+    padding: 8px 8px 10px;
+  }
+  .physical-book__side {
+    width: 100%;
+    min-height: auto;
+  }
+  .physical-book__edge-stack,
+  .physical-book__seam,
+  .physical-book__spine,
+  .physical-book__ribbon,
+  .physical-book__flipper {
+    display: none !important;
+  }
+  .physical-book__side--left {
+    border-radius: 6px 6px 0 0;
+    border-right: none;
+    border-bottom: 2px dashed #e2d9cc;
+    padding: 20px 16px;
+  }
+  .physical-book__side--right {
+    border-radius: 0 0 6px 6px;
+    padding: 20px 16px;
+  }
+  .book-leaf__photo {
+    height: 220px;
+  }
 }

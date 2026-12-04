@@ -250,60 +250,94 @@ export const createAdmin = async (req, res) => {
   }
 };
 
+// Helper: Normalize Cambodian phone numbers (e.g., "+855 12 345 678" or "012 345 678" -> "012345678")
+const normalizePhone = (raw = '') => {
+  let digits = String(raw).replace(/[\s\-().]/g, '');
+  if (digits.startsWith('+855')) {
+    digits = '0' + digits.slice(4);
+  } else if (digits.startsWith('855') && digits.length >= 11) {
+    digits = '0' + digits.slice(3);
+  }
+  return digits;
+};
+
+const isValidKhPhone = (phone) => /^0[1-9]\d{7,8}$/.test(phone);
+
 // ========================
-// 2. Customer Register with OTP
+// 2. Customer Register (Phone + Password, Instant Active Account)
 // ========================
 export const registerCustomer = async (req, res) => {
   try {
     const { name, email, password, phone, address } = req.body;
 
-    if (!name || !email || !password) {
-      return res.status(400).json({ success: false, message: 'Name, email and password are required' });
-    }
-
-    const cleanEmail = email.trim().toLowerCase();
-    let existingUser = await User.findOne({ email: cleanEmail });
-
-    const code = generate6DigitCode();
-    const codeExpires = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
-
-    if (existingUser) {
-      if (existingUser.isVerified) {
-        return res.status(400).json({ success: false, message: 'An account with this email already exists' });
-      }
-
-      // If user exists but not verified yet, update verification code and name/password
-      existingUser.name = name;
-      existingUser.password = password;
-      existingUser.phone = phone || existingUser.phone;
-      existingUser.address = address || existingUser.address;
-      existingUser.verificationCode = code;
-      existingUser.verificationCodeExpires = codeExpires;
-      await existingUser.save();
-    } else {
-      await User.create({
-        name,
-        email: cleanEmail,
-        password,
-        phone: phone || '',
-        address: address || '',
-        role: 'customer',
-        isVerified: false,
-        verificationCode: code,
-        verificationCodeExpires: codeExpires
+    if (!name || !password || (!phone && !email)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Name, phone number, and password are required'
       });
     }
 
-    // Send verification email via nodemailer
-    const mailResult = await sendVerificationEmail(cleanEmail, code, name);
+    if (String(password).length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password must be at least 6 characters'
+      });
+    }
+
+    const cleanPhone = phone ? normalizePhone(phone) : '';
+    if (cleanPhone && !isValidKhPhone(cleanPhone)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter a valid Cambodian phone number (e.g. 012 345 678)'
+      });
+    }
+
+    if (cleanPhone) {
+      const phoneExists = await User.findOne({ phone: cleanPhone });
+      if (phoneExists) {
+        return res.status(400).json({
+          success: false,
+          message: 'An account with this phone number already exists'
+        });
+      }
+    }
+
+    const cleanEmail = email && String(email).trim()
+      ? String(email).trim().toLowerCase()
+      : `${cleanPhone}@phone.phumyeung.local`;
+
+    const existingUser = await User.findOne({ email: cleanEmail });
+    if (existingUser) {
+      return res.status(400).json({
+        success: false,
+        message: 'An account with this email or phone already exists'
+      });
+    }
+
+    const newUser = await User.create({
+      name: String(name).trim(),
+      email: cleanEmail,
+      password,
+      phone: cleanPhone,
+      address: address ? String(address).trim() : '',
+      role: 'customer',
+      isVerified: true
+    });
+
+    const token = generateToken(newUser._id);
 
     res.status(201).json({
       success: true,
-      message: mailResult.realEmailSent
-        ? 'Verification code has been sent to your Gmail inbox'
-        : 'Verification code has been sent to your Gmail inbox',
-      email: cleanEmail,
-      realEmailSent: mailResult.realEmailSent || false,
+      message: 'Account created successfully!',
+      data: {
+        id: newUser._id,
+        name: newUser.name,
+        email: newUser.email,
+        phone: newUser.phone,
+        address: newUser.address,
+        role: newUser.role,
+        token
+      }
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -419,35 +453,53 @@ export const resendCode = async (req, res) => {
 };
 
 // ========================
-// 5. Customer Login
+// 5. Customer Login (Supports Phone Number OR Email)
 // ========================
 export const customerLogin = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const rawIdentifier = req.body.identifier || req.body.phone || req.body.email || '';
+    const { password } = req.body;
 
-    if (!email || !password) {
-      return res.status(400).json({ success: false, message: 'Please provide email and password' });
+    if (!rawIdentifier || !password) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide phone number (or email) and password'
+      });
     }
 
-    const cleanEmail = email.trim().toLowerCase();
-    const user = await User.findOne({ email: cleanEmail });
+    const trimmed = String(rawIdentifier).trim();
+    const isEmailInput = trimmed.includes('@');
+    let user = null;
+
+    if (isEmailInput) {
+      user = await User.findOne({ email: trimmed.toLowerCase() });
+    } else {
+      const cleanPhone = normalizePhone(trimmed);
+      user = await User.findOne({
+        $or: [
+          { phone: cleanPhone },
+          { phone: trimmed },
+          { email: `${cleanPhone}@phone.phumyeung.local` }
+        ]
+      });
+    }
 
     if (!user || !(await user.comparePassword(password))) {
-      return res.status(401).json({ success: false, message: 'Invalid email or password' });
+      return res.status(401).json({ success: false, message: 'Invalid phone/email or password' });
     }
 
     if (!user.isVerified) {
-      // Auto-send a new code if unverified
+      // Auto-send a new code if unverified legacy email user
       const code = generate6DigitCode();
       user.verificationCode = code;
       user.verificationCodeExpires = new Date(Date.now() + 10 * 60 * 1000);
       await user.save();
-      await sendVerificationEmail(cleanEmail, code, user.name);
+      await sendVerificationEmail(user.email, code, user.name);
 
       return res.status(403).json({
         success: false,
         requireVerification: true,
-        email: cleanEmail,
+        email: user.email,
         message: 'Your email address is not verified yet. A verification code has been sent.',
       });
     }
@@ -720,15 +772,8 @@ export const googleAuth = async (req, res) => {
 
     let payload = null;
 
-    // Direct verified userinfo from Google
-    if (email && (access_token || directSub)) {
-      payload = {
-        email,
-        name: directName || email.split('@')[0],
-        picture: directPicture || '',
-        sub: directSub || ''
-      };
-    } else if (access_token) {
+    // Always verify access_token directly with Google's userinfo endpoint first (prevents email spoofing)
+    if (access_token) {
       try {
         const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
           headers: { Authorization: `Bearer ${access_token}` }
@@ -749,21 +794,6 @@ export const googleAuth = async (req, res) => {
       } catch (e) {
         console.warn('[Google Auth Tokeninfo Fetch Error]', e.message);
       }
-
-      // Fallback: safely decode base64 payload
-      if (!payload || !payload.email) {
-        try {
-          const parts = credential.split('.');
-          if (parts.length === 3) {
-            const decoded = JSON.parse(Buffer.from(parts[1], 'base64').toString('utf8'));
-            if (decoded && decoded.email) {
-              payload = decoded;
-            }
-          }
-        } catch (decodeErr) {
-          console.error('[Google Token Decode Error]', decodeErr.message);
-        }
-      }
     }
 
     if (!payload || !payload.email) {
@@ -778,7 +808,7 @@ export const googleAuth = async (req, res) => {
     // Check if user exists in database
     let user = await User.findOne({ email: cleanEmail });
 
-    const reqPhone = req.body.phone ? String(req.body.phone).trim() : '';
+    const reqPhone = req.body.phone ? normalizePhone(req.body.phone) : '';
     const reqAddress = req.body.address ? String(req.body.address).trim() : '';
     const reqName = req.body.name ? String(req.body.name).trim() : name;
 

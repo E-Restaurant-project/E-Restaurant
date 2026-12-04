@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { NavLink, Link, useLocation } from 'react-router-dom';
-import { ShoppingBag, Menu as MenuIcon, X, Truck, AlertCircle, User, Utensils, Info, Phone, Globe } from 'lucide-react';
+import { ShoppingBag, Menu as MenuIcon, X, Truck, AlertCircle, User, Utensils, Info, Globe } from 'lucide-react';
 import { useLanguage } from '../../hooks/useLanguage';
 import { useCart } from '../../hooks/useCart';
 import { useRestaurant } from '../../hooks/useRestaurant';
@@ -143,31 +143,12 @@ export const Navbar = () => {
               </span>
             </NavLink>
             <NavLink
-              to="/track-order"
-              className={({ isActive }) =>
-                `navbar__link ${isActive ? 'navbar__link--active' : ''}`
-              }
-            >
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                <Truck size={15} />
-                <span>{t('nav.track_order')}</span>
-              </span>
-            </NavLink>
-            <NavLink
               to="/about"
               className={({ isActive }) =>
                 `navbar__link ${isActive ? 'navbar__link--active' : ''}`
               }
             >
               {t('nav.about')}
-            </NavLink>
-            <NavLink
-              to="/contact"
-              className={({ isActive }) =>
-                `navbar__link ${isActive ? 'navbar__link--active' : ''}`
-              }
-            >
-              {t('nav.contact')}
             </NavLink>
           </nav>
 
@@ -298,16 +279,6 @@ export const Navbar = () => {
             >
               <Info size={18} />
               <span>{t('nav.about')}</span>
-            </NavLink>
-            <NavLink
-              to="/contact"
-              className={({ isActive }) =>
-                `mobile-nav__link ${isActive ? 'mobile-nav__link--active' : ''}`
-              }
-              onClick={closeMobile}
-            >
-              <Phone size={18} />
-              <span>{t('nav.contact')}</span>
             </NavLink>
             <NavLink
               to={isCustomerLoggedIn ? '/account' : '/auth'}

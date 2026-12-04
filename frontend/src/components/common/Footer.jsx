@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { MapPin, Phone, Mail, Clock, Heart, Truck, Utensils } from 'lucide-react';
+import { MapPin, Phone, Mail, Clock } from 'lucide-react';
 import { useLanguage } from '../../hooks/useLanguage';
 
 export const Footer = () => {
@@ -87,12 +87,9 @@ export const Footer = () => {
         </div>
 
         {/* Footer Bottom */}
-        <div className="footer__bottom">
-          <p>© {new Date().getFullYear()} {t('footer.rights')}</p>
-          <p style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span>Cloud Kitchen Crafted with</span>
-            <Heart size={14} color="var(--color-secondary-light)" fill="var(--color-secondary-light)" />
-            <span>for Cambodian Food Lovers</span>
+        <div className="footer__bottom" style={{ justifyContent: 'flex-start', textAlign: 'left' }}>
+          <p style={{ color: 'rgba(255, 255, 255, 0.85)', margin: 0, fontSize: '0.875rem' }}>
+            © {new Date().getFullYear()} {t('footer.rights')}
           </p>
         </div>
       </div>

@@ -120,10 +120,68 @@ input, textarea, select {
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
+textarea {
+  resize: vertical !important;
+}
+
 img {
   max-width: 100%;
   height: auto;
   display: block;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* Branded selection highlight for text that is selectable */
+::selection {
+  background-color: rgba(139, 21, 56, 0.18);
+  color: var(--color-primary-dark);
+}
+
+::-moz-selection {
+  background-color: rgba(139, 21, 56, 0.18);
+  color: var(--color-primary-dark);
+}
+
+/* UI & Interactive Elements that should NEVER be text-selected */
+button,
+.btn,
+.navbar,
+.mobile-nav,
+.badge,
+.filter-chip,
+.pagination,
+.menu-sidebar,
+.menu-filter,
+.dish-card,
+.qty-control,
+.card--hover,
+.clickable,
+.menu-counter-bar,
+.navbar__brand,
+.footer,
+.hero__badge,
+.hero__stat-item,
+.story__floating-card,
+svg {
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+}
+
+/* Form controls and readable text that SHOULD remain selectable */
+input,
+textarea,
+select,
+[contenteditable="true"],
+.selectable-text,
+.order-id,
+.invoice-card,
+.allow-select {
+  user-select: text !important;
+  -webkit-user-select: text !important;
 }
 
 /* Container Utility */

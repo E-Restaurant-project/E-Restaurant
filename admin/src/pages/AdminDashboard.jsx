@@ -296,12 +296,6 @@ export const AdminDashboard = () => {
                 {isKm ? 'បិទហាង (Closed)' : 'Closed'}
               </button>
             </div>
-
-            <span style={{ fontSize: '0.75rem', color: '#64748b', fontStyle: 'italic' }}>
-              {quickSettings.isOpen
-                ? (isKm ? '(អតិថិជនអាចកុម្ម៉ង់បាន)' : '(Customers can order)')
-                : (isKm ? '(ផ្អាកការកុម្ម៉ង់បណ្តោះអាសន្ន)' : '(Ordering paused)')}
-            </span>
           </div>
 
           {/* Quick Logistics Inputs */}

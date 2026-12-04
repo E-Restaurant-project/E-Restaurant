@@ -355,10 +355,12 @@ export const Account = () => {
               </h1>
 
               <div className="account-hero__meta">
-                <span className="account-hero__meta-item">
-                  <Mail size={14} />
-                  <span>{customerUser.email}</span>
-                </span>
+                {customerUser.email && !customerUser.email.endsWith('@phone.phumyeung.local') && (
+                  <span className="account-hero__meta-item">
+                    <Mail size={14} />
+                    <span>{customerUser.email}</span>
+                  </span>
+                )}
                 {customerUser.phone && (
                   <span className="account-hero__meta-item">
                     <Phone size={14} />
@@ -613,14 +615,22 @@ export const Account = () => {
                       </span>
                     </div>
 
-                    {/* Email (Read-only) */}
+                    {/* Email / Identifier (Read-only) */}
                     <div className="account-input-wrap">
                       <label>
                         <Mail size={15} color="var(--color-primary)" />
-                        <span>{isKm ? 'អាសយដ្ឋានអ៊ីមែល' : 'Email Address'}</span>
+                        <span>{isKm ? (customerUser.email?.endsWith('@phone.phumyeung.local') ? 'គណនីចុះឈ្មោះតាម' : 'អាសយដ្ឋានអ៊ីមែល') : 'Account Identifier'}</span>
                       </label>
                       <div className="account-input-field account-input-field--disabled">
-                        <input type="email" disabled value={customerUser.email} />
+                        <input
+                          type="text"
+                          disabled
+                          value={
+                            customerUser.email?.endsWith('@phone.phumyeung.local')
+                              ? (customerUser.phone || (isKm ? 'គណនីលេខទូរស័ព្ទ' : 'Phone Account'))
+                              : customerUser.email
+                          }
+                        />
                         <span
                           style={{
                             fontSize: '0.72rem',
@@ -632,11 +642,11 @@ export const Account = () => {
                             whiteSpace: 'nowrap'
                           }}
                         >
-                          {isKm ? 'ចម្បង' : 'Primary'}
+                          {customerUser.email?.endsWith('@phone.phumyeung.local') ? (isKm ? 'ទូរស័ព្ទ' : 'Phone') : (isKm ? 'ចម្បង' : 'Primary')}
                         </span>
                       </div>
                       <span className="account-input-helper">
-                        {isKm ? 'អ៊ីមែលសម្រាប់សុវត្ថិភាព និងទទួលវិក្កយបត្រ' : 'Account identifier for security & receipts'}
+                        {isKm ? 'គណនីសម្រាប់សុវត្ថិភាព និងទទួលវិក្កយបត្រ' : 'Account identifier for security & receipts'}
                       </span>
                     </div>
 
@@ -1053,10 +1063,14 @@ export const Account = () => {
                       </div>
                       <div>
                         <strong style={{ fontSize: '0.95rem', color: 'var(--color-text-main)' }}>
-                          {isKm ? 'ការផ្ទៀងផ្ទាត់អ៊ីមែល (Email OTP)' : 'Email OTP Verification'}
+                          {customerUser.email?.endsWith('@phone.phumyeung.local')
+                            ? (isKm ? 'គណនីទូរស័ព្ទសុវត្ថិភាព' : 'Verified Phone Account')
+                            : (isKm ? 'ការផ្ទៀងផ្ទាត់អ៊ីមែល' : 'Email Verification')}
                         </strong>
                         <div style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>
-                          {customerUser.email}
+                          {customerUser.email?.endsWith('@phone.phumyeung.local')
+                            ? customerUser.phone
+                            : customerUser.email}
                         </div>
                       </div>
                     </div>

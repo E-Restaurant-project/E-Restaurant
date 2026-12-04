@@ -236,12 +236,12 @@ export const AdminProfile = () => {
 
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800 }}>
+                <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 800, color: '#ffffff', textShadow: '0 2px 4px rgba(0,0,0,0.25)' }}>
                   {user?.name || 'Administrator'}
                 </h2>
                 <span
                   style={{
-                    backgroundColor: 'rgba(255,255,255,0.2)',
+                    backgroundColor: 'rgba(255,255,255,0.22)',
                     padding: '3px 10px',
                     borderRadius: '20px',
                     fontSize: '0.75rem',
@@ -249,15 +249,17 @@ export const AdminProfile = () => {
                     letterSpacing: '0.5px',
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: '4px'
+                    gap: '4px',
+                    color: '#ffffff',
+                    border: '1px solid rgba(255,255,255,0.3)'
                   }}
                 >
                   <ShieldCheck size={14} />
                   {isKm ? 'អ្នកគ្រប់គ្រងទូទៅ' : 'System Admin'}
                 </span>
               </div>
-              <p style={{ margin: '6px 0 0', opacity: 0.9, fontSize: '0.92rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Mail size={15} />
+              <p style={{ margin: '6px 0 0', color: '#ffffff', opacity: 0.95, fontSize: '0.92rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <Mail size={15} style={{ opacity: 0.9 }} />
                 <span>{user?.email || 'admin@phumyeung.com'}</span>
               </p>
             </div>
@@ -265,14 +267,17 @@ export const AdminProfile = () => {
 
           <div
             style={{
-              backgroundColor: 'rgba(255,255,255,0.15)',
+              backgroundColor: 'rgba(255,255,255,0.18)',
               padding: '10px 18px',
               borderRadius: '12px',
               backdropFilter: 'blur(10px)',
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
-              fontSize: '0.85rem'
+              fontSize: '0.85rem',
+              color: '#ffffff',
+              fontWeight: 600,
+              border: '1px solid rgba(255,255,255,0.25)'
             }}
           >
             <CheckCircle2 size={18} color="#86efac" />

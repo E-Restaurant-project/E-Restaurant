@@ -63,10 +63,13 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   };
 
-  // Customer register: sends OTP to email
+  // Customer register: creates verified account & logs in immediately
   const customerRegister = async (formData) => {
     setLoading(true);
     const res = await apiService.registerCustomer(formData);
+    if (res.success && res.data?.token) {
+      setCustomerUser(res.data);
+    }
     setLoading(false);
     return res;
   };
