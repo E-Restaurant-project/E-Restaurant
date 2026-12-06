@@ -5,6 +5,16 @@ import { OrderItem } from '../models/OrderItem.js';
 import { Dish } from '../models/Dish.js';
 import { Setting } from '../models/Setting.js';
 import { PromoCode } from '../models/PromoCode.js';
+import { Promo } from '../models/Promo.js';
+import { verifyBakongMd5ServerSide, getGeneratedKhqrMeta } from './paymentController.js';
+
+const escapeRegex = (str = '') => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const maskPhone = (phone = '') => {
+  const s = String(phone).trim();
+  if (s.length <= 4) return '****';
+  return `${s.slice(0, 3)}****${s.slice(-2)}`;
+};
 
 // @desc    Get all orders
 // @route   GET /api/orders
@@ -17,10 +27,11 @@ export const getOrders = async (req, res) => {
       query.status = status;
     }
     if (search) {
+      const safeSearch = escapeRegex(String(search).slice(0, 100));
       query.$or = [
-        { orderId: { $regex: search, $options: 'i' } },
-        { customerName: { $regex: search, $options: 'i' } },
-        { phone: { $regex: search, $options: 'i' } }
+        { orderId: { $regex: safeSearch, $options: 'i' } },
+        { customerName: { $regex: safeSearch, $options: 'i' } },
+        { phone: { $regex: safeSearch, $options: 'i' } }
       ];
     }
 
@@ -83,7 +94,33 @@ export const getOrderById = async (req, res) => {
     if (!order) {
       return res.status(404).json({ success: false, message: 'Order not found' });
     }
-    res.json({ success: true, data: order });
+
+    const isAdmin = req.user && ['admin', 'superadmin', 'staff'].includes(req.user.role);
+    const isOwner = req.user && (
+      (order.customer_id && String(order.customer_id) === String(req.user._id)) ||
+      (order.email && req.user.email && order.email.toLowerCase() === req.user.email.toLowerCase())
+    );
+
+    if (isAdmin) {
+      return res.json({ success: true, data: order });
+    }
+
+    // SECURITY: Strip internal admin audit data (adminEmail, adminName, adminId) from public/customer responses
+    const safeOrder = order.toObject();
+    delete safeOrder.activityLogs;
+    delete safeOrder.adminSale;
+    delete safeOrder.lastUpdatedBy;
+
+    // Mask customer PII for unauthenticated order tracking lookups
+    if (!isOwner) {
+      safeOrder.phone = maskPhone(safeOrder.phone);
+      delete safeOrder.email;
+      if (safeOrder.address) {
+        safeOrder.address = safeOrder.address.split(',')[0] + ' (Protected)';
+      }
+    }
+
+    res.json({ success: true, data: safeOrder });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -102,7 +139,9 @@ export const createOrder = async (req, res) => {
       notes = '',
       items = [],
       paymentMethod,
-      promoCode
+      promoCode,
+      khqrMd5,
+      md5
     } = req.body;
 
     // 1. Strict Security Guard: Strictly reject any non-KHQR payment (blocks curl with cash/cod or console bypass)
@@ -110,6 +149,32 @@ export const createOrder = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: 'Security Violation: Phum Yeung Restaurant strictly accepts only Bakong KHQR scan payments. Cash or COD is not allowed.'
+      });
+    }
+
+    // 1b. Strict Server-Side Bakong KHQR MD5 Verification & Replay Protection
+    const rawMd5 = String(khqrMd5 || md5 || '').trim().toLowerCase();
+    if (!/^[a-f0-9]{32}$/.test(rawMd5)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Payment verification required: valid Bakong KHQR MD5 transaction reference is missing.'
+      });
+    }
+
+    // Prevent Replay Attack: ensure this Bakong MD5 has never been used for a previous order
+    const existingPayment = await Payment.findOne({ khqr_ref: rawMd5 });
+    if (existingPayment) {
+      return res.status(409).json({
+        success: false,
+        message: 'Security Violation: This Bakong KHQR payment reference has already been used for another order.'
+      });
+    }
+
+    const bakongCheck = await verifyBakongMd5ServerSide(rawMd5);
+    if (!bakongCheck.isPaid) {
+      return res.status(402).json({
+        success: false,
+        message: 'Payment not verified with Bakong NBC. Please complete the KHQR transfer first.'
       });
     }
 
@@ -145,6 +210,22 @@ export const createOrder = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: 'Your cart is empty. Please select at least one dish.'
+      });
+    }
+
+    if (items.length > 50) {
+      return res.status(400).json({
+        success: false,
+        message: 'Too many items in a single order (maximum 50 line items).'
+      });
+    }
+
+    // 3b. Enforce Store Open Status on Server (prevents bypassing closed-store UI)
+    const settings = await Setting.findOne();
+    if (settings && settings.isOpen === false) {
+      return res.status(503).json({
+        success: false,
+        message: 'Phum Yeung Restaurant is currently closed and not accepting orders.'
       });
     }
 
@@ -199,7 +280,6 @@ export const createOrder = async (req, res) => {
     serverSubtotal = Math.round(serverSubtotal * 100) / 100;
 
     // 5. Server-Side Delivery Fee & Exchange Rate from Setting Collection
-    const settings = await Setting.findOne();
     const standardDeliveryFee = Number(settings?.standardDeliveryFee) || 1.50;
     const freeDeliveryThreshold = Number(settings?.freeDeliveryThreshold) || 25.00;
     const khrRate = Number(settings?.khrRate) || 4100;
@@ -209,14 +289,14 @@ export const createOrder = async (req, res) => {
       serverDeliveryFee = serverSubtotal >= freeDeliveryThreshold ? 0 : standardDeliveryFee;
     }
 
-    // 6. Server-Side Promo Code Validation from PromoCode Collection
+    // 6. Server-Side Promo Code Validation (Checks active Promo & PromoCode collections)
     let serverDiscount = 0;
     let appliedPromoCode = null;
     let appliedDiscountPercent = 0;
 
     if (promoCode && typeof promoCode === 'string') {
       const cleanCode = promoCode.trim().toUpperCase();
-      const promo = await PromoCode.findOne({ code: cleanCode });
+      const promo = await PromoCode.findOne({ code: cleanCode, is_active: { $ne: false } });
       if (promo && serverSubtotal >= (promo.min_spend || 0)) {
         appliedPromoCode = promo.code;
         if (promo.discount_type === 'percentage') {
@@ -225,6 +305,13 @@ export const createOrder = async (req, res) => {
         } else {
           serverDiscount = Math.min(serverSubtotal, Number(promo.discount_value) || 0);
         }
+      } else {
+        const legacyPromo = await Promo.findOne({ code: cleanCode, active: true });
+        if (legacyPromo) {
+          appliedPromoCode = legacyPromo.code;
+          appliedDiscountPercent = Number(legacyPromo.discount) || 0;
+          serverDiscount = Math.round(((serverSubtotal * appliedDiscountPercent) / 100) * 100) / 100;
+        }
       }
     }
 
@@ -232,43 +319,70 @@ export const createOrder = async (req, res) => {
     const serverTotal = Math.max(0, Math.round((serverSubtotal + serverDeliveryFee - serverDiscount) * 100) / 100);
     const serverTotalKhr = Math.round(serverTotal * khrRate);
 
-    // 8. Generate Authoritative Order ID and Persist Order
-    const orderId = `PY-ORD-${Math.floor(100000 + Math.random() * 900000)}`;
-    const newOrder = await Order.create({
-      orderId,
-      order_id: orderId,
-      customerName: cleanCustomerName,
-      phone: cleanPhone,
-      orderType: cleanOrderType,
-      address: cleanAddress,
-      pickupTime: cleanOrderType === 'pickup' ? (pickupTime || '').slice(0, 50) : '',
-      notes: typeof notes === 'string' ? notes.slice(0, 300) : '',
-      paymentMethod: 'khqr',
-      isPaid: true,
-      items: verifiedItems,
-      subtotal: serverSubtotal,
-      deliveryFee: serverDeliveryFee,
-      discount: serverDiscount,
-      total: serverTotal,
-      total_khr: serverTotalKhr,
-      promoCode: appliedPromoCode,
-      discountPercent: appliedDiscountPercent,
-      status: 'pending'
-    });
+    // 7b. Verify paid KHQR amount matches authoritative server total (prevents $0.01 QR paying for $50 order)
+    const qrMeta = getGeneratedKhqrMeta(rawMd5);
+    if (qrMeta) {
+      const expectedAmount = qrMeta.currency === 'USD' ? serverTotal : serverTotalKhr;
+      const tolerance = qrMeta.currency === 'USD' ? 0.05 : 200;
+      if (Number(qrMeta.amount) + tolerance < expectedAmount) {
+        return res.status(400).json({
+          success: false,
+          message: 'Security Violation: Paid KHQR amount does not match the verified order total.'
+        });
+      }
+    }
 
-    // 9. Automatically create Authoritative Payment record in payments collection
+    // 8. Generate Authoritative Order ID and ATOMICALLY claim Payment MD5 first (prevents TOCTOU race condition)
+    const orderId = `PY-ORD-${Math.floor(100000 + Math.random() * 900000)}`;
     try {
       await Payment.create({
-        payment_id: `PAY-${newOrder.orderId}`,
-        order_id: newOrder.orderId,
+        payment_id: `PAY-${orderId}`,
+        order_id: orderId,
         payment_method: 'khqr',
-        khqr_ref: `KHQR-HASH-${newOrder.orderId}`,
+        khqr_ref: rawMd5,
         amount: serverTotal,
         currency: 'USD',
         status: 'paid'
       });
     } catch (payErr) {
-      console.warn('[OrderController] Warning: Could not create Payment record:', payErr.message);
+      if (payErr?.code === 11000) {
+        return res.status(409).json({
+          success: false,
+          message: 'Security Violation: This Bakong KHQR payment reference has already been used for another order.'
+        });
+      }
+      throw payErr;
+    }
+
+    // 9. Persist Order (rollback claimed payment if order creation fails)
+    let newOrder;
+    try {
+      newOrder = await Order.create({
+        orderId,
+        order_id: orderId,
+        customer_id: req.user?._id ? String(req.user._id) : undefined,
+        email: req.user?.email || (typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : ''),
+        customerName: cleanCustomerName,
+        phone: cleanPhone,
+        orderType: cleanOrderType,
+        address: cleanAddress,
+        pickupTime: cleanOrderType === 'pickup' ? (pickupTime || '').slice(0, 50) : '',
+        notes: typeof notes === 'string' ? notes.slice(0, 300) : '',
+        paymentMethod: 'khqr',
+        isPaid: true,
+        items: verifiedItems,
+        subtotal: serverSubtotal,
+        deliveryFee: serverDeliveryFee,
+        discount: serverDiscount,
+        total: serverTotal,
+        total_khr: serverTotalKhr,
+        promoCode: appliedPromoCode,
+        discountPercent: appliedDiscountPercent,
+        status: 'pending'
+      });
+    } catch (orderErr) {
+      await Payment.deleteOne({ khqr_ref: rawMd5 }).catch(() => {});
+      throw orderErr;
     }
 
     // 10. Automatically create Authoritative OrderItem records in orderitems collection
@@ -300,6 +414,10 @@ export const updateOrderStatus = async (req, res) => {
     const rawId = (req.params.orderId || '').trim();
     const cleanId = rawId.toUpperCase();
     const { status, adminName } = req.body;
+    const ALLOWED_STATUSES = ['pending', 'confirmed', 'preparing', 'delivering', 'completed', 'cancelled'];
+    if (!ALLOWED_STATUSES.includes(status)) {
+      return res.status(400).json({ success: false, message: 'Invalid order status value' });
+    }
 
     const actingAdminName = adminName || req.user?.name || req.user?.username || req.user?.email || 'Admin';
     const actingAdminEmail = req.user?.email || '';

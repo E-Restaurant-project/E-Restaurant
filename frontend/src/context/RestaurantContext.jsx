@@ -178,19 +178,7 @@ export const RestaurantProvider = ({ children }) => {
         console.warn('[RestaurantContext] Settings fetch fallback:', err.message);
       }
 
-      // 4. Promos from Database
-      try {
-        const promosRes = await apiService.getPromos();
-        if (isMounted && promosRes?.success && Array.isArray(promosRes.data) && promosRes.data.length > 0) {
-          const loadedPromos = promosRes.data.map(p => ({ ...p, id: p._id || p.id, active: true }));
-          setPromoCodes(loadedPromos);
-          try {
-            localStorage.setItem('phum_yeung_promos', JSON.stringify(loadedPromos));
-          } catch (_) {}
-        }
-      } catch (err) {
-        console.warn('[RestaurantContext] Promos fetch fallback:', err.message);
-      }
+      // Promos are validated strictly on-demand via /api/promos/validate/:code (never dumped publicly)
     };
 
     fetchBackendData();

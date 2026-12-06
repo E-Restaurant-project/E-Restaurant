@@ -1,8 +1,106 @@
 import { BakongKHQR, IndividualInfo, khqrData } from 'bakong-khqr';
 import QRCode from 'qrcode';
 
-// Simulated in-memory store for development/testing when BAKONG_TOKEN is not set
-const simulatedTransactions = new Set();
+// Server-side in-memory stores to track generated KHQR amounts & verified Bakong MD5s
+// Prevents amount tampering (paying $0.01 for a $50 order) and double-querying NBC API
+const generatedKhqrMap = new Map(); // md5 -> { amount, currency, createdAt }
+const verifiedMd5Map = new Map();   // md5 -> { verifiedAt, hash, amount, currency }
+
+// Periodic cleanup of expired entries (30 minutes TTL)
+setInterval(() => {
+  const cutoff = Date.now() - 30 * 60 * 1000;
+  for (const [k, v] of generatedKhqrMap.entries()) {
+    if (v.createdAt < cutoff) generatedKhqrMap.delete(k);
+  }
+  for (const [k, v] of verifiedMd5Map.entries()) {
+    if (v.verifiedAt < cutoff) verifiedMd5Map.delete(k);
+  }
+}, 5 * 60 * 1000).unref();
+
+export const getGeneratedKhqrMeta = (md5) => {
+  if (!md5) return null;
+  return generatedKhqrMap.get(String(md5).trim().toLowerCase()) || null;
+};
+
+/**
+ * Authoritative server-side Bakong MD5 verification.
+ * Checks recent verified cache first, then queries NBC Bakong API using env BAKONG_TOKEN.
+ */
+export const verifyBakongMd5ServerSide = async (md5) => {
+  const cleanMd5 = String(md5 || '').trim().toLowerCase();
+  if (!/^[a-f0-9]{32}$/.test(cleanMd5)) {
+    return { isPaid: false, isRateLimited: false, responseCode: 1, responseMessage: 'Invalid MD5 format', data: null };
+  }
+
+  // Return cached verified result if recently confirmed by NBC Bakong API
+  const cached = verifiedMd5Map.get(cleanMd5);
+  if (cached && Date.now() - cached.verifiedAt < 30 * 60 * 1000) {
+    return {
+      isPaid: true,
+      isRateLimited: false,
+      responseCode: 0,
+      responseMessage: 'Success',
+      data: cached
+    };
+  }
+
+  const token = process.env.BAKONG_TOKEN;
+  const apiUrl = process.env.BAKONG_API_URL || 'https://api-bakong.nbc.gov.kh/v1';
+
+  if (!token) {
+    return {
+      isPaid: false,
+      isRateLimited: false,
+      responseCode: 1,
+      responseMessage: 'BAKONG_TOKEN is not configured on server',
+      data: null
+    };
+  }
+
+  const response = await fetch(`${apiUrl}/check_transaction_by_md5`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${token}`
+    },
+    body: JSON.stringify({ md5: cleanMd5 })
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  const isPaid =
+    (data.responseCode === 0 && Boolean(data.data?.hash)) ||
+    (data.status?.code === 0 && Boolean(data.data?.hash)) ||
+    data.data?.status === 'SUCCESS' ||
+    Boolean(data.hash);
+
+  const msg = typeof data.responseMessage === 'string' ? data.responseMessage.toLowerCase() : '';
+  const isRateLimited = Boolean(
+    data.errorCode === 17 ||
+    data.errorCode === 19 ||
+    msg.includes('limit of 100 exceeded') ||
+    msg.includes('daily request limit') ||
+    msg.includes('limit exceeded')
+  );
+
+  if (isPaid) {
+    verifiedMd5Map.set(cleanMd5, {
+      verifiedAt: Date.now(),
+      hash: data.data?.hash || data.hash || cleanMd5,
+      amount: data.data?.amount ?? null,
+      currency: data.data?.currency ?? null
+    });
+  }
+
+  return {
+    isPaid,
+    isRateLimited,
+    responseCode: data.responseCode ?? data.status?.code,
+    responseMessage: data.responseMessage ?? data.status?.message,
+    errorCode: data.errorCode,
+    data: data.data || null
+  };
+};
 
 export const generateBakongKHQR = async (req, res) => {
   try {
@@ -56,7 +154,14 @@ export const generateBakongKHQR = async (req, res) => {
     }
 
     const qrString = result.data.qr;
-    const md5Hash = result.data.md5;
+    const md5Hash = String(result.data.md5).toLowerCase();
+
+    // Record generated KHQR metadata on server to verify amount on order submission
+    generatedKhqrMap.set(md5Hash, {
+      amount: formattedAmount,
+      currency: isUSD ? 'USD' : 'KHR',
+      createdAt: Date.now()
+    });
 
     // Generate high-res QR code base64 image data url
     const qrImage = await QRCode.toDataURL(qrString, {
@@ -95,91 +200,19 @@ export const verifyTransactionByMD5 = async (req, res) => {
       return res.status(400).json({ success: false, message: 'MD5 hash is required' });
     }
 
-    // Check if manually simulated in development
-    if (simulatedTransactions.has(md5)) {
-      return res.json({
-        responseCode: 0,
-        responseMessage: 'Success (Simulated)',
-        data: {
-          hash: md5,
-          status: 'SUCCESS',
-          paidAt: new Date().toISOString()
-        }
-      });
-    }
+    const result = await verifyBakongMd5ServerSide(md5);
 
-    const DEFAULT_BAKONG_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkYXRhIjp7ImlkIjoiMmUzOWM5MWM4NDg1NGU0YSJ9LCJpYXQiOjE3ODk4MDc4MDEsImV4cCI6MTc5NzU4MzgwMX0._mCOtVtUg4ajWvQqnlUEu9DrQ_NwKwZuYCEP7SNE8po';
-    
-    // Automatically fallback to fresh token if process.env.BAKONG_TOKEN is missing or contains old exhausted account (5ca3b4fd0032467b)
-    let token = process.env.BAKONG_TOKEN;
-    if (!token || token.includes('NWNhM2I0ZmQwMDMyNDY3Yi')) {
-      token = DEFAULT_BAKONG_TOKEN;
-    }
-
-    const apiUrl = process.env.BAKONG_API_URL || 'https://api-bakong.nbc.gov.kh/v1';
-
-    console.log(`[Bakong Check] Checking MD5: ${md5} with Bakong API...`);
-
-    // If real Bakong API token is provided, query NBC Bakong API
-    if (token) {
-      const response = await fetch(`${apiUrl}/check_transaction_by_md5`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ md5 })
-      });
-
-      const data = await response.json().catch(() => ({}));
-      console.log(`[Bakong Check Result] status: ${response.status}`, JSON.stringify(data));
-
-      const isPaid =
-        (data.responseCode === 0 && Boolean(data.data?.hash)) ||
-        (data.status?.code === 0 && Boolean(data.data?.hash)) ||
-        data.data?.status === 'SUCCESS' ||
-        Boolean(data.hash);
-
-      const msg = typeof data.responseMessage === 'string' ? data.responseMessage.toLowerCase() : '';
-      const isRateLimited = Boolean(
-        data.errorCode === 17 ||
-        data.errorCode === 19 ||
-        msg.includes('limit of 100 exceeded') ||
-        msg.includes('daily request limit') ||
-        msg.includes('limit exceeded')
-      );
-
-      return res.json({
-        success: isPaid,
-        responseCode: data.responseCode ?? data.status?.code,
-        responseMessage: data.responseMessage ?? data.status?.message,
-        errorCode: data.errorCode,
-        isPaid,
-        isRateLimited,
-        data: data.data
-      });
-    }
-
-    // If no token is configured, return pending status
-    res.json({
-      success: false,
-      responseCode: 1,
-      responseMessage: 'Transaction could not be found (Awaiting payment or no BAKONG_TOKEN configured)',
-      isPaid: false,
-      data: null
+    return res.json({
+      success: result.isPaid,
+      responseCode: result.responseCode,
+      responseMessage: result.responseMessage,
+      errorCode: result.errorCode,
+      isPaid: result.isPaid,
+      isRateLimited: result.isRateLimited,
+      data: result.data
     });
   } catch (error) {
     console.error('[Bakong Verify Error]', error);
     res.status(500).json({ success: false, error: error.message });
   }
-};
-
-// Simulation endpoint for local development/testing without real funds
-export const simulatePaymentSuccess = (req, res) => {
-  const { md5 } = req.body;
-  if (md5) {
-    simulatedTransactions.add(md5);
-    return res.json({ success: true, message: `Simulated success for MD5: ${md5}` });
-  }
-  res.status(400).json({ success: false, message: 'MD5 is required' });
 };
