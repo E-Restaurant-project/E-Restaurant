@@ -17,7 +17,7 @@ import { getImageUrl } from '../../config/api';
 
 export const DishFormModal = ({ isOpen, onClose, onSave, dishToEdit = null, initialCategory = '' }) => {
   const { t, language } = useLanguage();
-  const { categories: restaurantCategories } = useRestaurant();
+  const { categories: restaurantCategories, storeSettings } = useRestaurant();
   const isKm = language === 'km';
   const categoryList = restaurantCategories || [];
 
@@ -446,6 +446,28 @@ export const DishFormModal = ({ isOpen, onClose, onSave, dishToEdit = null, init
             </span>
           </div>
 
+          {/* Category-level discount notice if active on this category */}
+          {(() => {
+            const catDiscounts = storeSettings?.categoryDiscounts || {};
+            const rawCat = String(formData.category || '').trim();
+            const catKey = rawCat.toLowerCase();
+            const activeCatDisc = Number(
+              catDiscounts[catKey] ||
+              catDiscounts[rawCat] ||
+              catDiscounts[catKey.replace(/^cat-/, '')] ||
+              catDiscounts[`cat-${catKey}`] ||
+              0
+            ) || 0;
+            if (activeCatDisc <= 0) return null;
+            return (
+              <div style={{ marginTop: '8px', padding: '6px 10px', borderRadius: '8px', backgroundColor: '#fef3c7', border: '1px solid #fcd34d', color: '#92400e', fontSize: '0.76rem', fontWeight: 600 }}>
+                {isKm
+                  ? `ប្រភេទនេះកំពុងមានការបញ្ចុះតម្លៃប្រភេទ -${activeCatDisc}% ស្រាប់ (សរុប -${Math.min(90, activeCatDisc + Number(formData.discount_percent || 0))}%)។ បើចង់ដកចេញ សូមបិទនៅទំព័រ «ប្រូម៉ូសិន»។`
+                  : `This category already has a -${activeCatDisc}% Category Discount (Total: -${Math.min(90, activeCatDisc + Number(formData.discount_percent || 0))}%). Manage it in the Promos page.`}
+              </div>
+            );
+          })()}
+
           {/* Quick preset discount pills */}
           <div style={{ display: 'flex', gap: '6px', marginTop: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
             <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>
@@ -568,7 +590,7 @@ export const DishFormModal = ({ isOpen, onClose, onSave, dishToEdit = null, init
                 boxShadow: '0 4px 15px rgba(0, 0, 0, 0.06)'
               }}
             >
-              <div style={{ position: 'relative', width: '100%', height: '220px', backgroundColor: '#0f172a' }}>
+              <div style={{ position: 'relative', width: '100%', height: '155px', backgroundColor: '#0f172a' }}>
                 <img
                   src={getImageUrl(previewUrl)}
                   alt="Dish Preview"

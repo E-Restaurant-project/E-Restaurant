@@ -262,7 +262,25 @@ export const createOrder = async (req, res) => {
       }
 
       const quantity = Math.max(1, Math.min(99, parseInt(item.quantity, 10) || 1));
-      const truePrice = Number(dish.price) || 0;
+      const basePrice = Number(dish.price) || 0;
+
+      // Apply authoritative dish + category discount (matches frontend/admin discount.js)
+      const dishDisc = Number(dish.discount_percent) > 0 ? Number(dish.discount_percent) : 0;
+      const catDiscounts = settings?.categoryDiscounts || {};
+      const rawCat = String(dish.category || '').trim();
+      const catKey = rawCat.toLowerCase();
+      const catDisc = Number(
+        catDiscounts[catKey] ||
+        catDiscounts[rawCat] ||
+        catDiscounts[catKey.replace(/^cat-/, '')] ||
+        catDiscounts[`cat-${catKey}`] ||
+        0
+      ) || 0;
+      const effectiveDisc = Math.min(90, Math.max(0, Math.round(dishDisc + catDisc)));
+      const truePrice = effectiveDisc > 0
+        ? Math.max(0.0244, parseFloat((basePrice * (1 - effectiveDisc / 100)).toFixed(4)))
+        : basePrice;
+
       serverSubtotal += truePrice * quantity;
 
       verifiedItems.push({
