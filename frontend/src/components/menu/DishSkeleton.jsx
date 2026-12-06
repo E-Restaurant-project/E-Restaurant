@@ -1,5 +1,4 @@
 import React from 'react';
-import { useLanguage } from '../../hooks/useLanguage';
 
 export const DishSkeleton = () => {
   return (
@@ -18,19 +17,8 @@ export const DishSkeleton = () => {
 };
 
 export const DishSkeletonGrid = ({ count = 8 }) => {
-  const { language } = useLanguage();
-  const isKm = language === 'km';
-
   return (
     <div className="dish-skeleton-container">
-      <div className="dish-skeleton__banner">
-        <span className="dish-skeleton__spinner" />
-        <span>
-          {isKm
-            ? 'កំពុងទាញយកទិន្នន័យមុខម្ហូប... (សូមរង់ចាំបន្តិច ប្រសិនបើ Server កំពុងដាស់ខ្លួន/Waking Up)'
-            : 'Loading delicious dishes... (Please wait while server wakes up)'}
-        </span>
-      </div>
       <div className="menu-grid">
         {Array.from({ length: count }).map((_, idx) => (
           <DishSkeleton key={idx} />
