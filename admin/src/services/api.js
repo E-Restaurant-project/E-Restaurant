@@ -37,14 +37,26 @@ const request = async (endpoint, options = {}) => {
     const data = await response.json();
 
     if (!response.ok) {
+      // Bank-Grade Single-Device Auto-Kick: immediately sign out old device when revoked
+      if (response.status === 401 && data.sessionRevoked) {
+        try {
+          localStorage.removeItem(API_CONFIG.STORAGE_KEYS.AUTH);
+        } catch (_) {}
+        if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
+          window.alert('គណនី Admin របស់អ្នកត្រូវបានចូលប្រើប្រាស់ពីឧបករណ៍ផ្សេង! ដើម្បីសុវត្ថិភាព ឧបករណ៍នេះត្រូវបានចាកចេញដោយស្វ័យប្រវត្តិ។');
+          window.location.href = '/login';
+        }
+      }
       return {
         success: false,
+        sessionRevoked: Boolean(data.sessionRevoked),
         error: data.message || `Request failed with status ${response.status}`
       };
     }
     return {
       success: data.success !== undefined ? data.success : true,
       data: data.data !== undefined ? data.data : data,
+      stats: data.stats,
       message: data.message,
       requires2FA: data.requires2FA,
       email: data.email,
@@ -58,6 +70,7 @@ export const apiService = {
   // Admin Auth & Profile
   login: async (email, password) =>
     request('/auth/admin/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  logout: async () => request('/auth/admin/logout', { method: 'POST' }),
   verify2FA: async (email, code) =>
     request('/auth/admin/verify-2fa', { method: 'POST', body: JSON.stringify({ email, code }) }),
   resend2FA: async (email) =>
@@ -117,5 +130,16 @@ export const apiService = {
 
   // Store Settings
   getSettings: async () => request('/settings'),
-  updateSettings: async (settingsData) => request('/settings', { method: 'PUT', body: JSON.stringify(settingsData) })
+  updateSettings: async (settingsData) => request('/settings', { method: 'PUT', body: JSON.stringify(settingsData) }),
+
+  // Security & Intrusion Monitor
+  getSecurityLogs: async (params = {}) => {
+    const qs = new URLSearchParams(params).toString();
+    return request(`/security/logs${qs ? `?${qs}` : ''}`);
+  },
+  getAdminActivity: async () => request('/security/admin-activity'),
+  clearSecurityLogs: async () => request('/security/logs', { method: 'DELETE' }),
+  getBlockedIps: async () => request('/security/blocked-ips'),
+  blockIp: async (payload) => request('/security/block-ip', { method: 'POST', body: JSON.stringify(payload) }),
+  unblockIp: async (ip) => request(`/security/block-ip/${encodeURIComponent(ip)}`, { method: 'DELETE' })
 };

@@ -1,5 +1,6 @@
 import { BakongKHQR, IndividualInfo, khqrData } from 'bakong-khqr';
 import QRCode from 'qrcode';
+import { Setting } from '../models/Setting.js';
 
 // Server-side in-memory stores to track generated KHQR amounts & verified Bakong MD5s
 // Prevents amount tampering (paying $0.01 for a $50 order) and double-querying NBC API
@@ -20,6 +21,20 @@ setInterval(() => {
 export const getGeneratedKhqrMeta = (md5) => {
   if (!md5) return null;
   return generatedKhqrMap.get(String(md5).trim().toLowerCase()) || null;
+};
+
+/**
+ * Returns count of customers actively in checkout (generated a KHQR within last 10 mins and not yet paid)
+ */
+export const getActiveCheckoutCount = () => {
+  const cutoff = Date.now() - 10 * 60 * 1000;
+  let active = 0;
+  for (const [md5, meta] of generatedKhqrMap.entries()) {
+    if (meta.createdAt >= cutoff && !verifiedMd5Map.has(md5)) {
+      active++;
+    }
+  }
+  return active;
 };
 
 /**
@@ -104,6 +119,16 @@ export const verifyBakongMd5ServerSide = async (md5) => {
 
 export const generateBakongKHQR = async (req, res) => {
   try {
+    // Layer 1: Block NEW KHQR payment generation when the restaurant is closed
+    const settings = await Setting.findOne().lean();
+    if (settings && settings.isOpen === false) {
+      return res.status(503).json({
+        success: false,
+        storeClosed: true,
+        message: 'Phum Yeung Restaurant is currently closed and not accepting new payments.'
+      });
+    }
+
     const {
       amount,
       currency = 'KHR',

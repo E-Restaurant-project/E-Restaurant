@@ -27,7 +27,7 @@ import { DishFormModal } from '../components/admin/DishFormModal';
 import { DeleteConfirmModal } from '../components/admin/DeleteConfirmModal';
 import { getImageUrl } from '../config/api';
 import { apiService } from '../services/api';
-import { getEffectiveDiscount, getDiscountBreakdown } from '../utils/discount';
+import { getEffectiveDiscount } from '../utils/discount';
 
 export const AdminMenu = () => {
   const { t, language } = useLanguage();
@@ -219,9 +219,6 @@ export const AdminMenu = () => {
       <div className="admin-topbar">
         <div>
           <h1 className="admin-topbar__title">{t('admin.nav_menu')}</h1>
-          <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>
-            {isKm ? 'គ្រប់គ្រងមុខម្ហូប និងកត់ត្រា admin ដែលបានបង្កើត/កែប្រែ' : 'Manage dishes with complete admin audit trail'}
-          </p>
         </div>
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
           <Button
@@ -342,15 +339,9 @@ export const AdminMenu = () => {
                           {(() => {
                             const originalKhr =
                               dish.price_khr || Math.max(100, Math.round(Number(dish.price || 0) * 4100));
-                            const { dishDisc, catDisc, total: effectiveDiscount } = getDiscountBreakdown(dish, storeSettings?.categoryDiscounts);
+                            const effectiveDiscount = getEffectiveDiscount(dish);
                             if (effectiveDiscount > 0) {
                               const discountedKhr = Math.round(originalKhr * (1 - effectiveDiscount / 100));
-                              const discTooltip =
-                                catDisc > 0 && dishDisc > 0
-                                  ? (isKm ? `បញ្ចុះតម្លៃប្រភេទ ${catDisc}% + មុខម្ហូប ${dishDisc}%` : `Category ${catDisc}% + Dish ${dishDisc}%`)
-                                  : catDisc > 0
-                                    ? (isKm ? `បញ្ចុះតម្លៃតាមប្រភេទ ${catDisc}% (កែនៅទំព័រ ប្រូម៉ូសិន)` : `Category discount ${catDisc}% (Edit in Promos)`)
-                                    : (isKm ? `បញ្ចុះតម្លៃមុខម្ហូប ${dishDisc}%` : `Dish discount ${dishDisc}%`);
                               return (
                                 <div>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
@@ -358,17 +349,16 @@ export const AdminMenu = () => {
                                       {discountedKhr.toLocaleString()} ៛
                                     </span>
                                     <span
-                                      title={discTooltip}
                                       style={{
                                         fontSize: '0.68rem',
-                                        backgroundColor: catDisc > 0 && dishDisc === 0 ? '#fef3c7' : '#fee2e2',
-                                        color: catDisc > 0 && dishDisc === 0 ? '#b45309' : '#dc2626',
+                                        backgroundColor: '#fee2e2',
+                                        color: '#dc2626',
                                         padding: '1px 5px',
                                         borderRadius: '4px',
                                         fontWeight: 800
                                       }}
                                     >
-                                      -{effectiveDiscount}%{catDisc > 0 && dishDisc === 0 ? (isKm ? ' (ប្រភេទ)' : ' (Cat)') : ''}
+                                      -{effectiveDiscount}%
                                     </span>
                                   </div>
                                   <div

@@ -189,9 +189,6 @@ export const AdminProfile = () => {
       <div className="admin-topbar">
         <div>
           <h1 className="admin-topbar__title">{isKm ? 'ប្រវត្តិរូប Admin' : 'Admin Profile'}</h1>
-          <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>
-            {isKm ? 'គ្រប់គ្រងព័ត៌មានផ្ទាល់ខ្លួន និងសុវត្ថិភាពគណនី Admin របស់អ្នក' : 'Manage your administrator account details and security'}
-          </p>
         </div>
       </div>
 
@@ -260,7 +257,7 @@ export const AdminProfile = () => {
               </div>
               <p style={{ margin: '6px 0 0', color: '#ffffff', opacity: 0.95, fontSize: '0.92rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <Mail size={15} style={{ opacity: 0.9 }} />
-                <span>{user?.email || 'admin@phumyeung.com'}</span>
+                <span>{user?.email || ''}</span>
               </p>
             </div>
           </div>
@@ -285,104 +282,88 @@ export const AdminProfile = () => {
           </div>
         </div>
 
-        {/* Tab Navigation */}
-        <div
-          style={{
-            display: 'flex',
-            gap: '8px',
-            borderBottom: '2px solid #e2e8f0',
-            marginBottom: '24px',
-            overflowX: 'auto',
-            paddingBottom: '2px'
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => setActiveTab('info')}
-            style={{
-              padding: '10px 18px',
-              fontSize: '0.9rem',
-              fontWeight: 700,
-              border: 'none',
-              background: 'none',
-              cursor: 'pointer',
-              color: activeTab === 'info' ? 'var(--color-primary, #b91c1c)' : '#64748b',
-              borderBottom: activeTab === 'info' ? '3px solid var(--color-primary, #b91c1c)' : '3px solid transparent',
-              marginBottom: '-3px',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px'
-            }}
-          >
-            <User size={16} />
-            <span>{isKm ? 'ព័ត៌មានគណនី' : 'Profile Details'}</span>
-          </button>
+        {/* Modern 4-Option Segmented Pill Switch */}
+        <div style={{ marginBottom: '24px', overflowX: 'auto' }}>
+          {(() => {
+            const profileTabs = [
+              { id: 'info', icon: User, label: isKm ? 'ព័ត៌មានគណនី' : 'Profile' },
+              { id: 'security', icon: Lock, label: isKm ? 'សុវត្ថិភាព' : 'Security' },
+              { id: 'activity', icon: Activity, label: isKm ? 'សកម្មភាពខ្ញុំ' : 'Activity' },
+              { id: 'admins', icon: Users, label: isKm ? 'ក្រុម Admin' : 'All Admins' }
+            ];
+            const activeIndex = Math.max(0, profileTabs.findIndex((tab) => tab.id === activeTab));
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('security')}
-            style={{
-              padding: '10px 18px',
-              fontSize: '0.9rem',
-              fontWeight: 700,
-              border: 'none',
-              background: 'none',
-              cursor: 'pointer',
-              color: activeTab === 'security' ? 'var(--color-primary, #b91c1c)' : '#64748b',
-              borderBottom: activeTab === 'security' ? '3px solid var(--color-primary, #b91c1c)' : '3px solid transparent',
-              marginBottom: '-3px',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px'
-            }}
-          >
-            <Lock size={16} />
-            <span>{isKm ? 'សុវត្ថិភាព & ពាក្យសម្ងាត់' : 'Security & Password'}</span>
-          </button>
+            return (
+              <div
+                role="tablist"
+                style={{
+                  position: 'relative',
+                  display: 'inline-grid',
+                  gridTemplateColumns: 'repeat(4, 1fr)',
+                  padding: '5px',
+                  backgroundColor: '#f1ece4',
+                  borderRadius: '14px',
+                  border: '1px solid rgba(139, 21, 56, 0.12)',
+                  boxShadow: 'inset 0 2px 5px rgba(0, 0, 0, 0.05)',
+                  minWidth: 'min(100%, 640px)'
+                }}
+              >
+                {/* Sliding Crimson Active Pill */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    top: '5px',
+                    bottom: '5px',
+                    left: '5px',
+                    width: 'calc(25% - 2.5px)',
+                    borderRadius: '10px',
+                    background: 'linear-gradient(135deg, #8b1538 0%, #b91c1c 100%)',
+                    boxShadow: '0 4px 12px rgba(139, 21, 56, 0.28)',
+                    transform: `translateX(${activeIndex * 100}%)`,
+                    transition: 'transform 0.28s cubic-bezier(0.34, 1.25, 0.64, 1)',
+                    pointerEvents: 'none',
+                    zIndex: 0
+                  }}
+                />
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('activity')}
-            style={{
-              padding: '10px 18px',
-              fontSize: '0.9rem',
-              fontWeight: 700,
-              border: 'none',
-              background: 'none',
-              cursor: 'pointer',
-              color: activeTab === 'activity' ? 'var(--color-primary, #b91c1c)' : '#64748b',
-              borderBottom: activeTab === 'activity' ? '3px solid var(--color-primary, #b91c1c)' : '3px solid transparent',
-              marginBottom: '-3px',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px'
-            }}
-          >
-            <Activity size={16} />
-            <span>{isKm ? 'សកម្មភាពរបស់ខ្ញុំ' : 'My Activity Logs'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('admins')}
-            style={{
-              padding: '10px 18px',
-              fontSize: '0.9rem',
-              fontWeight: 700,
-              border: 'none',
-              background: 'none',
-              cursor: 'pointer',
-              color: activeTab === 'admins' ? 'var(--color-primary, #b91c1c)' : '#64748b',
-              borderBottom: activeTab === 'admins' ? '3px solid var(--color-primary, #b91c1c)' : '3px solid transparent',
-              marginBottom: '-3px',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px'
-            }}
-          >
-            <Users size={16} />
-            <span>{isKm ? 'ក្រុម Admin ទាំងអស់' : 'All Administrators'}</span>
-          </button>
+                {profileTabs.map((tab) => {
+                  const IconComp = tab.icon;
+                  const isActive = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => setActiveTab(tab.id)}
+                      style={{
+                        position: 'relative',
+                        zIndex: 1,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '7px',
+                        padding: '10px 14px',
+                        border: 'none',
+                        backgroundColor: 'transparent',
+                        color: isActive ? '#ffffff' : '#64748b',
+                        fontWeight: 700,
+                        fontSize: '0.88rem',
+                        borderRadius: '10px',
+                        cursor: 'pointer',
+                        transition: 'color 0.2s ease',
+                        whiteSpace: 'nowrap'
+                      }}
+                    >
+                      <IconComp size={15} />
+                      <span>{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })()}
         </div>
 
         {/* Tab 1: Profile Information */}
@@ -732,8 +713,16 @@ export const AdminProfile = () => {
                           <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: '#0f172a' }}>
                             {adm.name}
                           </h4>
-                          <span style={{ fontSize: '0.75rem', color: '#059669', fontWeight: 700 }}>
-                            ● {isKm ? 'Admin សកម្ម' : 'Active Admin'}
+                          <span
+                            style={{
+                              fontSize: '0.75rem',
+                              color: (isCurrent || adm.isOnline) ? '#059669' : '#94a3b8',
+                              fontWeight: 700
+                            }}
+                          >
+                            ● {(isCurrent || adm.isOnline)
+                              ? (isKm ? 'កំពុងប្រើ (Online)' : 'Online')
+                              : (isKm ? 'មិននៅ (Offline)' : 'Offline')}
                           </span>
                         </div>
                       </div>

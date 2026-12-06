@@ -102,7 +102,7 @@ export const printOrdersReport = ({
     activeFilters.push(`${isKm ? 'ស្ថានភាព' : 'Status'}: ${getStatusBadge(filterMeta.status).label}`);
   }
   if (filterMeta.date) {
-    activeFilters.push(`${isKm ? 'កាលបរិច្ឆេទ' : 'Date'}: ${filterMeta.date}`);
+    activeFilters.push(`${isKm ? 'កាលបរិច្ឆេទ' : 'Date'}: ${escapeHtml(filterMeta.date)}`);
   }
   if (filterMeta.search) {
     activeFilters.push(`${isKm ? 'ពាក្យស្វែងរក' : 'Search'}: "${escapeHtml(filterMeta.search)}"`);
@@ -122,8 +122,8 @@ export const printOrdersReport = ({
       minute: '2-digit'
     });
 
-    const custName = escapeHtml(order.customer?.name || order.customer_name || (isKm ? 'អតិថិជនទូទៅ' : 'Guest Customer'));
-    const custPhone = escapeHtml(order.customer?.phone || order.customer_phone || '-');
+    const custName = escapeHtml(order.customer?.name || order.customerName || order.customer_name || (isKm ? 'អតិថិជនទូទៅ' : 'Guest Customer'));
+    const custPhone = escapeHtml(order.customer?.phone || order.phone || order.customer_phone || '-');
 
     const itemsSummary = (order.items || []).map((it) => {
       const name = escapeHtml(isKm ? (it.name_km || it.name || it.title) : (it.name_en || it.name || it.title));
@@ -132,8 +132,8 @@ export const printOrdersReport = ({
 
     const statusBadge = getStatusBadge(order.status || order.order_status);
     const amountUsd = Number(order.total_usd || order.total || 0).toFixed(2);
-    const amountKhr = Number(order.total_khr || (amountUsd * 4100)).toLocaleString();
-    const payMethod = order.payment_method ? order.payment_method.toUpperCase() : 'CASH';
+    const amountKhr = Math.round(Number(order.total_khr || order.totalKhr || (Number(amountUsd) * 4100))).toLocaleString();
+    const payMethod = escapeHtml(String(order.payment_method || order.paymentMethod || 'CASH').toUpperCase());
 
     return `
       <tr style="border-bottom: 1px solid #e2e8f0; background: ${idx % 2 === 0 ? '#ffffff' : '#fafaf9'};">

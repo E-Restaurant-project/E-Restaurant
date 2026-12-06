@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { User } from '../models/User.js';
+import { logSecurityEvent } from '../utils/securityLogger.js';
 
 export const getJwtSecret = () => {
   if (process.env.JWT_SECRET) {
@@ -21,6 +22,16 @@ export const protect = async (req, res, next) => {
       const user = await User.findById(decoded.id).select('-password');
       if (!user) {
         return res.status(401).json({ success: false, message: 'Not authorized, user not found' });
+      }
+      // Enforce single-device exclusive session for Admin/Staff accounts
+      if (['admin', 'superadmin', 'staff'].includes(user.role)) {
+        if (!user.activeSessionId || !decoded.sid || decoded.sid !== user.activeSessionId) {
+          return res.status(401).json({
+            success: false,
+            sessionRevoked: true,
+            message: 'Session signed out: Your Admin account was logged in on another device.'
+          });
+        }
       }
       req.user = user;
       return next();
@@ -48,7 +59,26 @@ export const protectAdmin = async (req, res, next) => {
         return res.status(401).json({ success: false, message: 'User not found' });
       }
       if (user.role !== 'admin' && user.role !== 'superadmin' && user.role !== 'staff') {
+        logSecurityEvent(req, {
+          type: 'UNAUTHORIZED_ADMIN_ACCESS',
+          severity: 'HIGH',
+          targetEmail: user.email || '',
+          details: `Non-admin (${user.role}) attempted to access admin endpoint ${req.method} ${req.originalUrl}`
+        });
         return res.status(403).json({ success: false, message: 'Access denied: Admin privileges required' });
+      }
+      // Enforce strictly ONE active device per Admin account
+      if (!user.activeSessionId || !decoded.sid || decoded.sid !== user.activeSessionId) {
+        return res.status(401).json({
+          success: false,
+          sessionRevoked: true,
+          message: 'Session signed out: Your Admin account was logged in on another device.'
+        });
+      }
+      // Update real-time Online heartbeat (throttled to once per 60s)
+      const now = Date.now();
+      if (!user.lastSeenAt || now - new Date(user.lastSeenAt).getTime() > 60 * 1000) {
+        User.updateOne({ _id: user._id }, { $set: { lastSeenAt: new Date(now) } }).catch(() => {});
       }
       req.user = user;
       return next();

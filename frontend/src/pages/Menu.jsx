@@ -208,12 +208,6 @@ export const Menu = () => {
                   const catId = rawId.replace(/_/g, '-');
                   const isActive = activeCategory === catId || activeCategory === rawId;
                   const label = resolveCategoryLabel(cat, isKm);
-                  const catKey = String(catId).trim().toLowerCase();
-                  const catDisc = Number(
-                    storeSettings?.categoryDiscounts?.[catKey] ||
-                    storeSettings?.categoryDiscounts?.[cat.id] ||
-                    0
-                  );
 
                   return (
                     <button
@@ -223,9 +217,6 @@ export const Menu = () => {
                       onClick={() => handleCategoryChange(catId)}
                     >
                       <span className="menu-sidebar__item-label">{label}</span>
-                      {catDisc > 0 && (
-                        <span className="menu-sidebar__discount">-{catDisc}%</span>
-                      )}
                     </button>
                   );
                 })}

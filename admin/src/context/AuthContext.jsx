@@ -87,7 +87,12 @@ export const AuthProvider = ({ children }) => {
     return { success: false, error: res.error || res.message || 'Failed to update profile' };
   };
 
-  const logout = () => {
+  const logout = async () => {
+    try {
+      await apiService.logout();
+    } catch (_) {
+      // Proceed with local sign-out even if server unreachable
+    }
     setUser(null);
     localStorage.removeItem(API_CONFIG.STORAGE_KEYS.AUTH);
   };

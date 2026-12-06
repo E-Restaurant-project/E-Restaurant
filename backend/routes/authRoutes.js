@@ -1,6 +1,7 @@
 import express from 'express';
 import {
   login,
+  adminLogout,
   verifyAdmin2FA,
   resendAdmin2FA,
   registerCustomer,
@@ -22,6 +23,7 @@ const router = express.Router();
 // Admin Authentication & 2FA
 router.post('/login', login);
 router.post('/admin/login', login);
+router.post('/admin/logout', protectAdmin, adminLogout);
 router.post('/admin/verify-2fa', verifyAdmin2FA);
 router.post('/admin/resend-2fa', resendAdmin2FA);
 
