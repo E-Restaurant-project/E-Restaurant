@@ -27,7 +27,7 @@ import { DishFormModal } from '../components/admin/DishFormModal';
 import { DeleteConfirmModal } from '../components/admin/DeleteConfirmModal';
 import { getImageUrl } from '../config/api';
 import { apiService } from '../services/api';
-import { getEffectiveDiscount } from '../utils/discount';
+import { getEffectiveDiscount, getDiscountBreakdown } from '../utils/discount';
 
 export const AdminMenu = () => {
   const { t, language } = useLanguage();
@@ -342,26 +342,33 @@ export const AdminMenu = () => {
                           {(() => {
                             const originalKhr =
                               dish.price_khr || Math.max(100, Math.round(Number(dish.price || 0) * 4100));
-                            const effectiveDiscount = getEffectiveDiscount(dish, storeSettings?.categoryDiscounts);
+                            const { dishDisc, catDisc, total: effectiveDiscount } = getDiscountBreakdown(dish, storeSettings?.categoryDiscounts);
                             if (effectiveDiscount > 0) {
                               const discountedKhr = Math.round(originalKhr * (1 - effectiveDiscount / 100));
+                              const discTooltip =
+                                catDisc > 0 && dishDisc > 0
+                                  ? (isKm ? `បញ្ចុះតម្លៃប្រភេទ ${catDisc}% + មុខម្ហូប ${dishDisc}%` : `Category ${catDisc}% + Dish ${dishDisc}%`)
+                                  : catDisc > 0
+                                    ? (isKm ? `បញ្ចុះតម្លៃតាមប្រភេទ ${catDisc}% (កែនៅទំព័រ ប្រូម៉ូសិន)` : `Category discount ${catDisc}% (Edit in Promos)`)
+                                    : (isKm ? `បញ្ចុះតម្លៃមុខម្ហូប ${dishDisc}%` : `Dish discount ${dishDisc}%`);
                               return (
                                 <div>
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
                                     <span style={{ fontSize: '0.98rem', color: '#dc2626', fontWeight: 800 }}>
                                       {discountedKhr.toLocaleString()} ៛
                                     </span>
                                     <span
+                                      title={discTooltip}
                                       style={{
                                         fontSize: '0.68rem',
-                                        backgroundColor: '#fee2e2',
-                                        color: '#dc2626',
+                                        backgroundColor: catDisc > 0 && dishDisc === 0 ? '#fef3c7' : '#fee2e2',
+                                        color: catDisc > 0 && dishDisc === 0 ? '#b45309' : '#dc2626',
                                         padding: '1px 5px',
                                         borderRadius: '4px',
                                         fontWeight: 800
                                       }}
                                     >
-                                      -{effectiveDiscount}%
+                                      -{effectiveDiscount}%{catDisc > 0 && dishDisc === 0 ? (isKm ? ' (ប្រភេទ)' : ' (Cat)') : ''}
                                     </span>
                                   </div>
                                   <div
