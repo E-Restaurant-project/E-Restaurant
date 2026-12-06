@@ -496,12 +496,56 @@ export const AdminOrders = () => {
                           )}
                         </td>
 
-                        {/* Payment Method */}
+                        {/* Payment Status & Method (Clean Green Paid Pill + Method Subtitle) */}
                         <td>
-                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '3px 8px', borderRadius: '6px', fontSize: '0.78rem', fontWeight: 600, backgroundColor: order.paymentMethod === 'khqr' ? '#eff6ff' : '#f0fdf4', color: order.paymentMethod === 'khqr' ? '#1d4ed8' : '#15803d', border: `1px solid ${order.paymentMethod === 'khqr' ? '#bfdbfe' : '#bbf7d0'}` }}>
-                            {order.paymentMethod === 'khqr' ? <CreditCard size={12} /> : <Banknote size={12} />}
-                            <span>{order.paymentMethod === 'khqr' ? 'KHQR' : 'សាច់ប្រាក់'}</span>
-                          </div>
+                          {(() => {
+                            const isCancelled = order.status === 'cancelled';
+                            const isKhqr = String(order.paymentMethod || 'khqr').toLowerCase() === 'khqr';
+                            return (
+                              <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-start', gap: '3px' }}>
+                                <span
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '5px',
+                                    padding: '3px 10px',
+                                    borderRadius: '999px',
+                                    fontSize: '0.76rem',
+                                    fontWeight: 700,
+                                    letterSpacing: '0.01em',
+                                    backgroundColor: isCancelled ? '#fef2f2' : '#dcfce7',
+                                    color: isCancelled ? '#b91c1c' : '#15803d',
+                                    border: `1px solid ${isCancelled ? '#fecaca' : '#86efac'}`
+                                  }}
+                                >
+                                  {isCancelled ? (
+                                    <XCircle size={12} strokeWidth={2.4} />
+                                  ) : (
+                                    <CheckCircle2 size={12} strokeWidth={2.4} />
+                                  )}
+                                  <span>
+                                    {isCancelled
+                                      ? (isKm ? 'បានបោះបង់' : 'Voided')
+                                      : (isKm ? 'បានបង់ប្រាក់' : 'Paid')}
+                                  </span>
+                                </span>
+                                <span
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '4px',
+                                    fontSize: '0.7rem',
+                                    fontWeight: 600,
+                                    color: '#64748b',
+                                    paddingLeft: '4px'
+                                  }}
+                                >
+                                  {isKhqr ? <CreditCard size={11} /> : <Banknote size={11} />}
+                                  <span>{isKhqr ? 'KHQR' : (isKm ? 'សាច់ប្រាក់' : 'Cash')}</span>
+                                </span>
+                              </div>
+                            );
+                          })()}
                         </td>
 
                         {/* Destination */}
