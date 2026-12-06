@@ -1,4 +1,5 @@
 import { Setting } from '../models/Setting.js';
+import { getActiveCheckoutCount } from './paymentController.js';
 
 // @desc    Get store settings
 // @route   GET /api/settings
@@ -18,7 +19,10 @@ export const getSettings = async (req, res) => {
         }
       });
     }
-    res.json({ success: true, data: setting });
+    const safeSetting = setting.toObject ? setting.toObject() : { ...setting };
+    safeSetting.categoryDiscounts = {};
+    safeSetting.activeCheckoutCount = getActiveCheckoutCount();
+    res.json({ success: true, data: safeSetting });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -32,10 +36,9 @@ export const updateSettings = async (req, res) => {
     if (!setting) {
       setting = await Setting.create(req.body);
     } else {
-      if (req.body.categoryDiscounts !== undefined) {
-        setting.categoryDiscounts = req.body.categoryDiscounts;
-        setting.markModified('categoryDiscounts');
-      }
+      // Category discounts disabled (product-level discounts only)
+      setting.categoryDiscounts = {};
+      setting.markModified('categoryDiscounts');
       if (req.body.announcement !== undefined) {
         setting.announcement = { ...setting.announcement, ...req.body.announcement };
         setting.markModified('announcement');
@@ -47,7 +50,10 @@ export const updateSettings = async (req, res) => {
 
       await setting.save();
     }
-    res.json({ success: true, data: setting });
+    const safeSetting = setting.toObject ? setting.toObject() : { ...setting };
+    safeSetting.categoryDiscounts = {};
+    safeSetting.activeCheckoutCount = getActiveCheckoutCount();
+    res.json({ success: true, data: safeSetting });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });
   }

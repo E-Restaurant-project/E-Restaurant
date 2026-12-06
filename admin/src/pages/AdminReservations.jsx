@@ -61,9 +61,6 @@ export const AdminReservations = () => {
       <div className="admin-topbar">
         <div>
           <h1 className="admin-topbar__title">{t('admin.nav_reservations')}</h1>
-          <p style={{ margin: '4px 0 0 0', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
-            {isKm ? 'គ្រប់គ្រងការកក់តុរបស់ភ្ញៀវ និងស្ថានភាពតុ' : 'Manage table bookings and guest attendance'}
-          </p>
         </div>
       </div>
 

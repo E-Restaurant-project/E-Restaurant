@@ -168,6 +168,7 @@ export const Checkout = () => {
     if (res.success && res.data) {
       setKhqrData(res.data);
     } else {
+      setShowKhqrModal(false);
       showToast(res.error || 'Failed to generate Bakong KHQR', 'error');
     }
   };

@@ -28,6 +28,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
 import { Button } from '../components/common/Button';
 import { Modal } from '../components/common/Modal';
+import { CustomDatePicker } from '../components/common/CustomDatePicker';
 import { OrderStatusDropdown, ORDER_STATUS_CONFIG } from '../components/admin/OrderStatusDropdown';
 import { printOrdersReport, printSingleInvoice } from '../utils/printReport';
 import { PrintReportModal } from '../components/admin/PrintReportModal';
@@ -91,8 +92,11 @@ export const AdminOrders = () => {
     }
     if (datePreset === 'custom' && customStartDate) {
       const cStart = new Date(customStartDate + 'T00:00:00');
-      const cEnd = customEndDate ? new Date(customEndDate + 'T23:59:59') : endOfToday;
-      return { start: cStart, end: cEnd, label: `${customStartDate} → ${customEndDate || 'Now'}` };
+      const cEnd = customEndDate ? new Date(customEndDate + 'T23:59:59.999') : endOfToday;
+      const lbl = customEndDate && customEndDate !== customStartDate
+        ? `${customStartDate} → ${customEndDate}`
+        : customStartDate;
+      return { start: cStart, end: cEnd, label: lbl };
     }
 
     return { start: null, end: null, label: isKm ? 'គ្រប់កាលបរិច្ឆេទ' : 'All Time' };
@@ -132,8 +136,8 @@ export const AdminOrders = () => {
         return true;
       })
       .sort((a, b) => {
-        const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-        const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        const timeA = (a.created_at || a.createdAt) ? new Date(a.created_at || a.createdAt).getTime() : 0;
+        const timeB = (b.created_at || b.createdAt) ? new Date(b.created_at || b.createdAt).getTime() : 0;
         return timeB - timeA;
       });
   }, [orders, statusFilter, paymentFilter, dateBounds, searchQuery]);
@@ -199,9 +203,6 @@ export const AdminOrders = () => {
       <div className="admin-topbar">
         <div>
           <h1 className="admin-topbar__title">{isKm ? 'ការគ្រប់គ្រងការដឹកជញ្ជូន & ការកុម្ម៉ង់' : 'Delivery & Orders Management'}</h1>
-          <p style={{ margin: '4px 0 0 0', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
-            {isKm ? 'តាមដាន ជ្រើសរើស និងបោះពុម្ពរបាយការណ៍ការកុម្ម៉ង់ជាក់ស្តែង' : 'Filter, select specific orders and print customized reports'}
-          </p>
         </div>
         <div style={{ display: 'flex', gap: '8px' }}>
           <Button
@@ -210,7 +211,7 @@ export const AdminOrders = () => {
             onClick={() => setIsPrintModalOpen(true)}
             icon={<Printer size={16} />}
           >
-            {isKm ? '🖨️ បោះពុម្ពរបាយការណ៍' : '🖨️ Print Report'}
+            {isKm ? 'បោះពុម្ពរបាយការណ៍' : 'Print Report'}
           </Button>
         </div>
       </div>
@@ -281,56 +282,61 @@ export const AdminOrders = () => {
                 <Calendar size={14} color="var(--color-primary)" />
                 {isKm ? 'កាលបរិច្ឆេទ:' : 'Date:'}
               </span>
-              {[
-                { id: 'all', label: isKm ? 'គ្រប់ពេល' : 'All' },
-                { id: 'today', label: isKm ? 'ថ្ងៃនេះ' : 'Today' },
-                { id: 'yesterday', label: isKm ? 'ម្សិលមិញ' : 'Yesterday' },
-                { id: 'week', label: isKm ? '៧ ថ្ងៃ' : '7 Days' },
-                { id: 'month', label: isKm ? 'ខែនេះ' : 'This Month' },
-                { id: 'custom', label: isKm ? 'កំណត់ថ្ងៃ...' : 'Custom...' }
-              ].map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setDatePreset(p.id)}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: '6px',
-                    fontSize: '0.78rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    border: datePreset === p.id ? '1.5px solid var(--color-primary)' : '1px solid #cbd5e1',
-                    backgroundColor: datePreset === p.id ? 'var(--color-primary)' : '#f8fafc',
-                    color: datePreset === p.id ? '#ffffff' : '#334155'
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', background: '#f1f5f9', padding: '3px', borderRadius: '8px', border: '1px solid #e2e8f0', flexWrap: 'wrap' }}>
+                {[
+                  { id: 'all', label: isKm ? 'គ្រប់ពេល' : 'All' },
+                  { id: 'today', label: isKm ? 'ថ្ងៃនេះ' : 'Today' },
+                  { id: 'yesterday', label: isKm ? 'ម្សិលមិញ' : 'Yesterday' },
+                  { id: 'week', label: isKm ? '៧ ថ្ងៃ' : '7 Days' },
+                  { id: 'month', label: isKm ? 'ខែនេះ' : 'This Month' }
+                ].map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      setDatePreset(p.id);
+                      setCustomStartDate('');
+                      setCustomEndDate('');
+                    }}
+                    style={{
+                      padding: '6px 11px',
+                      borderRadius: '6px',
+                      fontSize: '0.8rem',
+                      fontWeight: 600,
+                      border: 'none',
+                      cursor: 'pointer',
+                      backgroundColor: datePreset === p.id ? '#881337' : 'transparent',
+                      color: datePreset === p.id ? '#ffffff' : '#475569',
+                      transition: 'all 0.15s ease'
+                    }}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+
+                {/* Same Compact Range Date Picker as Dashboard (ចាប់ពី → ដល់) */}
+                <CustomDatePicker
+                  mode="range"
+                  startDate={datePreset === 'custom' ? customStartDate : ''}
+                  endDate={datePreset === 'custom' ? customEndDate : ''}
+                  active={datePreset === 'custom' && Boolean(customStartDate)}
+                  placeholder={isKm ? 'កំណត់ថ្ងៃ' : 'Date Range'}
+                  align="right"
+                  onRangeChange={({ start, end }) => {
+                    if (start) {
+                      setCustomStartDate(start);
+                      setCustomEndDate(end || start);
+                      setDatePreset('custom');
+                    } else {
+                      setCustomStartDate('');
+                      setCustomEndDate('');
+                      setDatePreset('all');
+                    }
                   }}
-                >
-                  {p.label}
-                </button>
-              ))}
+                />
+              </div>
             </div>
           </div>
-
-          {/* Custom Date Inputs if custom selected */}
-          {datePreset === 'custom' && (
-            <div style={{ display: 'flex', gap: '10px', alignItems: 'center', background: '#f8fafc', padding: '8px 12px', borderRadius: '8px' }}>
-              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>{isKm ? 'ចាប់ពី:' : 'From:'}</span>
-              <input
-                type="date"
-                className="form-input"
-                style={{ height: '32px', fontSize: '0.82rem' }}
-                value={customStartDate}
-                onChange={(e) => setCustomStartDate(e.target.value)}
-              />
-              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>{isKm ? 'ដល់:' : 'To:'}</span>
-              <input
-                type="date"
-                className="form-input"
-                style={{ height: '32px', fontSize: '0.82rem' }}
-                value={customEndDate}
-                onChange={(e) => setCustomEndDate(e.target.value)}
-              />
-            </div>
-          )}
 
           {/* Search Box & Quick Reset */}
           <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
@@ -562,6 +568,7 @@ export const AdminOrders = () => {
           orders={filteredOrders}
           adminUser={user}
           preSelectedOrderIds={selectedOrderIds}
+          dateLabel={dateBounds.label}
         />
 
         {/* View Order Detail & Printable Invoice Modal */}

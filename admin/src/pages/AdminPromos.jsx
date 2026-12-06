@@ -37,7 +37,6 @@ export const AdminPromos = () => {
     deletePromoCode,
     storeSettings,
     updateStoreSettings,
-    updateCategoryDiscount,
     updateDishDiscount,
     dishes,
     allCategories,
@@ -46,14 +45,11 @@ export const AdminPromos = () => {
   const { showToast } = useToast();
   const isKm = language === 'km';
 
-  // Active Management Tab: 'category' | 'product' | 'vouchers'
-  const [activeTab, setActiveTab] = useState('category');
+  // Active Management Tab: 'product' | 'vouchers'
+  const [activeTab, setActiveTab] = useState('product');
 
   // Categories list
   const categoryList = (restaurantCategories || []).filter((c) => c.id !== 'all');
-
-  // Category Discounts state
-  const categoryDiscounts = storeSettings?.categoryDiscounts || {};
 
   // Product Discounts state
   const [productSearch, setProductSearch] = useState('');
@@ -69,6 +65,9 @@ export const AdminPromos = () => {
   const [newDiscount, setNewDiscount] = useState('15');
   const [newDesc, setNewDesc] = useState('');
   const [isActive, setIsActive] = useState(true);
+  const [showOnBanner, setShowOnBanner] = useState(false);
+  const [editBannerKm, setEditBannerKm] = useState('');
+  const [editBannerEn, setEditBannerEn] = useState('');
   const [error, setError] = useState('');
 
   // Custom Banner Modal State
@@ -101,27 +100,7 @@ export const AdminPromos = () => {
     }
   };
 
-  // 1. Category Discount Instant Handler
-  const handleSaveCategoryDiscount = async (catId, discountPct) => {
-    try {
-      const num = Number(discountPct) || 0;
-      await updateCategoryDiscount(catId, num);
-      showToast(
-        isKm
-          ? num > 0
-            ? `បានកំណត់បញ្ចុះតម្លៃ ${num}% សម្រាប់ប្រភេទ "${catId}" ជោគជ័យ!`
-            : `បានលុបការបញ្ចុះតម្លៃសម្រាប់ប្រភេទ "${catId}" រួចរាល់!`
-          : num > 0
-            ? `Set ${num}% discount for category "${catId}" successfully!`
-            : `Removed discount for category "${catId}"!`,
-        'success'
-      );
-    } catch (err) {
-      showToast(isKm ? 'មិនអាចរក្សាទុកបានទេ' : 'Could not save discount', 'error');
-    }
-  };
-
-  // 2. Product (Dish) Discount Instant Handler
+  // 1. Product (Dish) Discount Instant Handler
   const handleSaveDishDiscount = async (dishId, discountPct) => {
     try {
       const num = Math.min(90, Math.max(0, Math.round(Number(discountPct) || 0)));
@@ -170,11 +149,25 @@ export const AdminPromos = () => {
 
   // Open Edit Promo Modal
   const handleOpenEdit = (promo) => {
+    const code = promo.code || '';
+    const disc = promo.discount || 15;
+    const featured = isPromoFeaturedOnBanner(promo);
     setPromoToEdit(promo);
-    setNewCode(promo.code || '');
-    setNewDiscount(String(promo.discount || '15'));
+    setNewCode(code);
+    setNewDiscount(String(disc));
     setNewDesc(promo.description || '');
     setIsActive(promo.active !== false);
+    setShowOnBanner(featured);
+    setEditBannerKm(
+      featured && storeSettings?.announcement?.text_km
+        ? storeSettings.announcement.text_km
+        : `ប្រើប្រាស់កូដ ${code} ដើម្បីទទួលបានការបញ្ចុះតម្លៃ ${disc}% គ្រប់មុខទំនិញទាំងអស់`
+    );
+    setEditBannerEn(
+      featured && storeSettings?.announcement?.text_en
+        ? storeSettings.announcement.text_en
+        : `Use coupon ${code} to get a ${disc}% discount on all items.`
+    );
     setError('');
     setIsEditModalOpen(true);
   };
@@ -192,18 +185,41 @@ export const AdminPromos = () => {
       return;
     }
 
+    const cleanCode = newCode.trim().toUpperCase();
     const targetId = promoToEdit?.id || promoToEdit?._id || promoToEdit?.code;
     await updatePromoCode(targetId, {
-      code: newCode.trim().toUpperCase(),
+      code: cleanCode,
       discount: discountVal,
       description: newDesc.trim(),
       active: isActive
     });
 
+    // Sync customer top announcement banner directly from Edit Promo modal
+    if (showOnBanner) {
+      await updateStoreSettings({
+        ...storeSettings,
+        announcement: {
+          active: true,
+          featuredCode: cleanCode,
+          text_km: editBannerKm.trim() || `ប្រើប្រាស់កូដ ${cleanCode} ដើម្បីទទួលបានការបញ្ចុះតម្លៃ ${discountVal}% គ្រប់មុខទំនិញទាំងអស់`,
+          text_en: editBannerEn.trim() || `Use coupon ${cleanCode} to get a ${discountVal}% discount on all items.`
+        }
+      });
+    } else if (promoToEdit && isPromoFeaturedOnBanner(promoToEdit)) {
+      await updateStoreSettings({
+        ...storeSettings,
+        announcement: {
+          ...storeSettings?.announcement,
+          active: false,
+          featuredCode: ''
+        }
+      });
+    }
+
     showToast(
       isKm
-        ? `បានកែសម្រួលកូដ ${newCode.toUpperCase()} (${discountVal}%) ជោគជ័យ!`
-        : `Promo code ${newCode.toUpperCase()} updated to ${discountVal}% successfully!`,
+        ? `បានកែសម្រួលកូដ ${cleanCode} (${discountVal}%) ជោគជ័យ!`
+        : `Promo code ${cleanCode} updated to ${discountVal}% successfully!`,
       'success'
     );
     setIsEditModalOpen(false);
@@ -330,7 +346,6 @@ export const AdminPromos = () => {
     });
   }, [dishes, selectedProductCategory, productSearch]);
 
-  const activeCategoryCount = Object.keys(categoryDiscounts).filter((k) => Number(categoryDiscounts[k]) > 0).length;
   const activeDishDealsCount = dishes.filter((d) => Number(d.discount_percent) > 0).length;
 
   return (
@@ -342,11 +357,6 @@ export const AdminPromos = () => {
             <Percent size={24} color="var(--color-primary)" />
             <span>{isKm ? 'ការគ្រប់គ្រងការបញ្ចុះតម្លៃ & ប្រូម៉ូសិន' : 'Discounts & Promotions Hub'}</span>
           </h1>
-          <p style={{ margin: '4px 0 0', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
-            {isKm
-              ? 'គ្រប់គ្រងការបញ្ចុះតម្លៃតាមប្រភេទ Category, តាមមុខម្ហូប Dish, និងកូដ Checkout Vouchers'
-              : 'Manage discounts by Category, by individual Product, or Promo Voucher codes'}
-          </p>
         </div>
 
         {activeTab === 'vouchers' && (
@@ -357,267 +367,145 @@ export const AdminPromos = () => {
       </div>
 
       <div className="admin-content">
-        {/* Navigation Tabs */}
+        {/* Modern Segmented Pill Switch (2-Option Toggle) */}
         <div
           style={{
             display: 'flex',
-            gap: '8px',
-            marginBottom: 'var(--space-lg)',
-            borderBottom: '2px solid #e2e8f0',
-            paddingBottom: '4px'
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '12px',
+            marginBottom: 'var(--space-lg)'
           }}
         >
-          <button
-            type="button"
-            onClick={() => setActiveTab('category')}
+          <div
+            role="tablist"
+            aria-label={isKm ? 'ប្តូរផ្នែកប្រូម៉ូសិន' : 'Switch promotion mode'}
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              padding: '10px 18px',
-              border: 'none',
-              borderBottom: activeTab === 'category' ? '3px solid var(--color-primary)' : '3px solid transparent',
-              backgroundColor: activeTab === 'category' ? 'rgba(168, 30, 44, 0.08)' : 'transparent',
-              color: activeTab === 'category' ? 'var(--color-primary)' : '#64748b',
-              fontWeight: 700,
-              fontSize: '0.92rem',
-              borderRadius: '8px 8px 0 0',
-              cursor: 'pointer',
-              transition: 'all 0.2s ease'
+              position: 'relative',
+              display: 'inline-grid',
+              gridTemplateColumns: '1fr 1fr',
+              padding: '5px',
+              backgroundColor: '#f1ece4',
+              borderRadius: '14px',
+              border: '1px solid rgba(139, 21, 56, 0.12)',
+              boxShadow: 'inset 0 2px 5px rgba(0, 0, 0, 0.05)',
+              minWidth: 'min(100%, 440px)'
             }}
           >
-            <Tag size={16} />
-            <span>{isKm ? '១. បញ្ចុះតម្លៃតាមប្រភេទ (Category Deals)' : '1. Category Discounts'}</span>
-            {activeCategoryCount > 0 && (
-              <span
-                style={{
-                  backgroundColor: '#dc2626',
-                  color: '#ffffff',
-                  fontSize: '0.7rem',
-                  padding: '2px 7px',
-                  borderRadius: '9999px',
-                  fontWeight: 800
-                }}
-              >
-                {activeCategoryCount} Active
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('product')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              padding: '10px 18px',
-              border: 'none',
-              borderBottom: activeTab === 'product' ? '3px solid var(--color-primary)' : '3px solid transparent',
-              backgroundColor: activeTab === 'product' ? 'rgba(168, 30, 44, 0.08)' : 'transparent',
-              color: activeTab === 'product' ? 'var(--color-primary)' : '#64748b',
-              fontWeight: 700,
-              fontSize: '0.92rem',
-              borderRadius: '8px 8px 0 0',
-              cursor: 'pointer',
-              transition: 'all 0.2s ease'
-            }}
-          >
-            <UtensilsCrossed size={16} />
-            <span>{isKm ? '២. បញ្ចុះតម្លៃតាមមុខម្ហូប (Product Deals)' : '2. Product Discounts'}</span>
-            {activeDishDealsCount > 0 && (
-              <span
-                style={{
-                  backgroundColor: '#dc2626',
-                  color: '#ffffff',
-                  fontSize: '0.7rem',
-                  padding: '2px 7px',
-                  borderRadius: '9999px',
-                  fontWeight: 800
-                }}
-              >
-                {activeDishDealsCount} Deals
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('vouchers')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              padding: '10px 18px',
-              border: 'none',
-              borderBottom: activeTab === 'vouchers' ? '3px solid var(--color-primary)' : '3px solid transparent',
-              backgroundColor: activeTab === 'vouchers' ? 'rgba(168, 30, 44, 0.08)' : 'transparent',
-              color: activeTab === 'vouchers' ? 'var(--color-primary)' : '#64748b',
-              fontWeight: 700,
-              fontSize: '0.92rem',
-              borderRadius: '8px 8px 0 0',
-              cursor: 'pointer',
-              transition: 'all 0.2s ease'
-            }}
-          >
-            <Percent size={16} />
-            <span>{isKm ? '៣. កូដប្រូម៉ូសិន (Voucher Codes)' : '3. Promo Voucher Codes'}</span>
-            <span
+            {/* Sliding Active Pill Indicator */}
+            <div
+              aria-hidden="true"
               style={{
-                backgroundColor: '#0284c7',
-                color: '#ffffff',
-                fontSize: '0.7rem',
-                padding: '2px 7px',
-                borderRadius: '9999px',
-                fontWeight: 800
+                position: 'absolute',
+                top: '5px',
+                bottom: '5px',
+                left: '5px',
+                width: 'calc(50% - 5px)',
+                borderRadius: '10px',
+                background: 'linear-gradient(135deg, #8b1538 0%, #b91c1c 100%)',
+                boxShadow: '0 4px 12px rgba(139, 21, 56, 0.28)',
+                transform: activeTab === 'vouchers' ? 'translateX(100%)' : 'translateX(0%)',
+                transition: 'transform 0.28s cubic-bezier(0.34, 1.25, 0.64, 1)',
+                pointerEvents: 'none',
+                zIndex: 0
+              }}
+            />
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'product'}
+              onClick={() => setActiveTab('product')}
+              style={{
+                position: 'relative',
+                zIndex: 1,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                padding: '10px 18px',
+                border: 'none',
+                backgroundColor: 'transparent',
+                color: activeTab === 'product' ? '#ffffff' : '#64748b',
+                fontWeight: 700,
+                fontSize: '0.9rem',
+                borderRadius: '10px',
+                cursor: 'pointer',
+                transition: 'color 0.2s ease',
+                whiteSpace: 'nowrap'
               }}
             >
-              {promoCodes.length} Codes
-            </span>
-          </button>
+              <UtensilsCrossed size={16} />
+              <span>{isKm ? 'បញ្ចុះតម្លៃមុខម្ហូប' : 'Product Deals'}</span>
+              {activeDishDealsCount > 0 && (
+                <span
+                  style={{
+                    backgroundColor: activeTab === 'product' ? 'rgba(255, 255, 255, 0.22)' : '#fee2e2',
+                    color: activeTab === 'product' ? '#ffffff' : '#dc2626',
+                    fontSize: '0.72rem',
+                    padding: '2px 8px',
+                    borderRadius: '9999px',
+                    fontWeight: 800,
+                    transition: 'all 0.2s ease'
+                  }}
+                >
+                  {activeDishDealsCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'vouchers'}
+              onClick={() => setActiveTab('vouchers')}
+              style={{
+                position: 'relative',
+                zIndex: 1,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                padding: '10px 18px',
+                border: 'none',
+                backgroundColor: 'transparent',
+                color: activeTab === 'vouchers' ? '#ffffff' : '#64748b',
+                fontWeight: 700,
+                fontSize: '0.9rem',
+                borderRadius: '10px',
+                cursor: 'pointer',
+                transition: 'color 0.2s ease',
+                whiteSpace: 'nowrap'
+              }}
+            >
+              <Percent size={16} />
+              <span>{isKm ? 'កូដប្រូម៉ូសិន' : 'Voucher Codes'}</span>
+              <span
+                style={{
+                  backgroundColor: activeTab === 'vouchers' ? 'rgba(255, 255, 255, 0.22)' : '#e0f2fe',
+                  color: activeTab === 'vouchers' ? '#ffffff' : '#0284c7',
+                  fontSize: '0.72rem',
+                  padding: '2px 8px',
+                  borderRadius: '9999px',
+                  fontWeight: 800,
+                  transition: 'all 0.2s ease'
+                }}
+              >
+                {promoCodes.length}
+              </span>
+            </button>
+          </div>
         </div>
 
-        {/* TAB 1: CATEGORY DISCOUNTS */}
-        {activeTab === 'category' && (
-          <div className="admin-card">
-            <div className="admin-card__header">
-              <div>
-                <h3 style={{ fontSize: '1.1rem', color: 'var(--color-primary-dark)' }}>
-                  {isKm ? 'បញ្ចុះតម្លៃទាំងស្រុងតាមប្រភេទម្ហូប (Category Discounts)' : 'Category-Wide Discount Management'}
-                </h3>
-                <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>
-                  {isKm
-                    ? 'ចុចលើភាគរយ (% OFF) ណាមួយ ប្រព័ន្ធនឹងបញ្ចុះតម្លៃភ្លាមៗលើគ្រប់មុខម្ហូបទាំងអស់ក្នុងប្រភេទនោះ!'
-                    : 'Click any discount % below to instantly apply discount to all dishes in that category!'}
-                </p>
-              </div>
-            </div>
-
-            <div className="admin-table-container">
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th>{isKm ? 'ប្រភេទមុខម្ហូប' : 'Category Name'}</th>
-                    <th>{isKm ? 'ចំនួនមុខម្ហូប' : 'Dish Count'}</th>
-                    <th>{isKm ? 'ការបញ្ចុះតម្លៃបច្ចុប្បន្ន' : 'Current Discount'}</th>
-                    <th>{isKm ? 'ជ្រើសរើសភាគរយចុះថ្លៃ (ចុចដើម្បីអនុវត្តភ្លាម)' : 'Click to Set Discount (% OFF)'}</th>
-                    <th>{isKm ? 'សកម្មភាព' : 'Action'}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {categoryList.map((cat) => {
-                    const catKey = String(cat.id).trim().toLowerCase();
-                    const currentDiscount = Number(categoryDiscounts[catKey] || categoryDiscounts[cat.id] || 0);
-                    const dishCount = dishes.filter(
-                      (d) => String(d.category || '').toLowerCase().trim() === catKey
-                    ).length;
-
-                    return (
-                      <tr key={cat.id}>
-                        <td>
-                          <div>
-                            <strong style={{ fontSize: '0.98rem', color: '#1e293b' }}>
-                              {cat.label_km}
-                            </strong>
-                            <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
-                              {cat.label_en} ({cat.id})
-                            </div>
-                          </div>
-                        </td>
-                        <td>
-                          <span className="badge badge--info" style={{ fontWeight: 600 }}>
-                            {dishCount} {isKm ? 'មុខម្ហូប' : 'dishes'}
-                          </span>
-                        </td>
-                        <td>
-                          {currentDiscount > 0 ? (
-                            <span
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                                backgroundColor: '#fee2e2',
-                                color: '#dc2626',
-                                padding: '4px 10px',
-                                borderRadius: '9999px',
-                                fontWeight: 800,
-                                fontSize: '0.85rem'
-                              }}
-                            >
-                              <Flame size={14} /> -{currentDiscount}% OFF
-                            </span>
-                          ) : (
-                            <span style={{ color: '#94a3b8', fontSize: '0.85rem' }}>
-                              {isKm ? 'គ្មានការបញ្ចុះតម្លៃ (0%)' : 'Regular (0%)'}
-                            </span>
-                          )}
-                        </td>
-                        <td>
-                          <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
-                            {[0, 10, 15, 20, 25, 30, 50].map((preset) => {
-                              const isSelected = currentDiscount === preset;
-                              return (
-                                <button
-                                  type="button"
-                                  key={preset}
-                                  onClick={() => handleSaveCategoryDiscount(cat.id, preset)}
-                                  title={preset === 0 ? 'Clear discount' : `Apply ${preset}% off`}
-                                  style={{
-                                    padding: '5px 10px',
-                                    borderRadius: '8px',
-                                    border: '1.5px solid',
-                                    borderColor: isSelected ? '#dc2626' : '#cbd5e1',
-                                    backgroundColor: isSelected ? '#dc2626' : '#ffffff',
-                                    color: isSelected ? '#ffffff' : '#334155',
-                                    fontSize: '0.8rem',
-                                    fontWeight: 700,
-                                    cursor: 'pointer',
-                                    transition: 'all 0.15s ease',
-                                    boxShadow: isSelected ? '0 2px 6px rgba(220, 38, 38, 0.3)' : 'none'
-                                  }}
-                                >
-                                  {preset === 0 ? (isKm ? '0% (ធម្មតា)' : '0% (None)') : `-${preset}%`}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </td>
-                        <td>
-                          {currentDiscount > 0 ? (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleSaveCategoryDiscount(cat.id, 0)}
-                              style={{ color: '#dc2626', fontSize: '0.8rem' }}
-                            >
-                              {isKm ? 'លុបការបញ្ចុះតម្លៃ' : 'Clear Deal'}
-                            </Button>
-                          ) : (
-                            <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>-</span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 2: PRODUCT (DISH) DISCOUNTS */}
+        {/* TAB 1: PRODUCT (DISH) DISCOUNTS */}
         {activeTab === 'product' && (
           <div className="admin-card">
             <div className="admin-card__header" style={{ flexWrap: 'wrap', gap: '12px' }}>
               <div>
-                <h3 style={{ fontSize: '1.1rem', color: 'var(--color-primary-dark)' }}>
+                <h3 style={{ fontSize: '1.1rem', color: 'var(--color-primary-dark)', margin: 0 }}>
                   {isKm ? 'បញ្ចុះតម្លៃតាមមុខម្ហូបនីមួយៗ (Product-Level Discounts)' : 'Product-Specific Discounts'}
                 </h3>
-                <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>
-                  {isKm
-                    ? 'ចុចលើភាគរយ (% OFF) ដើម្បីអនុវត្តការបញ្ចុះតម្លៃភ្លាមៗលើមុខម្ហូបនីមួយៗ (មានអាទិភាពលើស Category Deal)'
-                    : 'Click any discount % to instantly set discount for that dish (overrides category discount)'}
-                </p>
               </div>
 
               {/* Filters */}
@@ -663,8 +551,7 @@ export const AdminPromos = () => {
                   {filteredDishes.map((dish) => {
                     const originalKhr = dish.price_khr || Math.max(100, Math.round(Number(dish.price || 0) * 4100));
                     const currentDishDisc = Number(dish.discount_percent || 0);
-                    const catDiscount = Number(categoryDiscounts[String(dish.category).trim().toLowerCase()] || 0);
-                    const effectiveDisc = getEffectiveDiscount(dish, categoryDiscounts);
+                    const effectiveDisc = getEffectiveDiscount(dish);
 
                     const finalPriceKhr = Math.round(originalKhr * (1 - effectiveDisc / 100));
                     const finalPriceUsd = (Number(dish.price || 0) * (1 - effectiveDisc / 100)).toFixed(2);
@@ -733,19 +620,9 @@ export const AdminPromos = () => {
                               );
                             })}
                           </div>
-                          {catDiscount > 0 && currentDishDisc === 0 && (
-                            <span style={{ fontSize: '0.72rem', color: '#d97706', display: 'block', marginTop: '4px', fontWeight: 600 }}>
-                              {isKm ? `បញ្ចុះតាមប្រភេទ: -${catDiscount}%` : `Category Deal: -${catDiscount}%`}
-                            </span>
-                          )}
-                          {catDiscount > 0 && currentDishDisc > 0 && (
-                            <span style={{ fontSize: '0.72rem', color: '#16a34a', display: 'block', marginTop: '4px', fontWeight: 700 }}>
-                              {isKm ? `បូកបញ្ចូលគ្នា: មុខម្ហូប ${currentDishDisc}% + ប្រភេទ ${catDiscount}% = ${effectiveDisc}%` : `Stacked: Dish ${currentDishDisc}% + Cat ${catDiscount}% = ${effectiveDisc}%`}
-                            </span>
-                          )}
-                          {catDiscount === 0 && currentDishDisc > 0 && (
+                          {currentDishDisc > 0 && (
                             <span style={{ fontSize: '0.72rem', color: '#dc2626', display: 'block', marginTop: '4px', fontWeight: 600 }}>
-                              🎯 {isKm ? `បញ្ចុះតាមមុខម្ហូប: -${currentDishDisc}%` : `Dish Deal: -${currentDishDisc}%`}
+                              {isKm ? `បញ្ចុះតាមមុខម្ហូប: -${currentDishDisc}%` : `Dish Deal: -${currentDishDisc}%`}
                             </span>
                           )}
                         </td>
@@ -791,118 +668,16 @@ export const AdminPromos = () => {
           </div>
         )}
 
-        {/* TAB 3: PROMO VOUCHER CODES */}
+        {/* TAB 2: PROMO VOUCHER CODES */}
         {activeTab === 'vouchers' && (
           <div className="admin-card">
-            <div className="admin-card__header">
-              <div>
-                <h3 style={{ fontSize: '1.1rem', color: 'var(--color-primary-dark)' }}>
-                  {t('admin.promos_title')}
-                </h3>
-                <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>
-                  {isKm
-                    ? 'កូដគូប៉ុងដែលអតិថិជនអាចបញ្ចូលនៅទំព័រ Checkout ដើម្បីទទួលបានការបញ្ចុះតម្លៃបន្ថែម'
-                    : 'Voucher promo codes entered by customers during checkout for extra discounts'}
-                </p>
-              </div>
-              <span style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
-                Total Codes: <strong>{promoCodes.length}</strong>
+            <div className="admin-card__header" style={{ paddingBottom: '14px' }}>
+              <h3 style={{ fontSize: '1.08rem', color: 'var(--color-primary-dark)', margin: 0 }}>
+                {isKm ? 'កូដប្រូម៉ូសិន' : 'Promo Codes'}
+              </h3>
+              <span style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', fontWeight: 600 }}>
+                {promoCodes.length} {isKm ? 'កូដ' : 'Codes'}
               </span>
-            </div>
-
-            {/* Live Customer Announcement Banner Status Box */}
-            <div
-              style={{
-                margin: '0 var(--space-xl) var(--space-lg)',
-                padding: '12px 16px',
-                borderRadius: '10px',
-                border: storeSettings?.announcement?.active ? '1.5px solid #fde68a' : '1px solid #e2e8f0',
-                backgroundColor: storeSettings?.announcement?.active ? '#fffbeb' : '#f8fafc',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '12px'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <div
-                  style={{
-                    width: '36px',
-                    height: '36px',
-                    borderRadius: '8px',
-                    backgroundColor: storeSettings?.announcement?.active ? '#fef3c7' : '#e2e8f0',
-                    color: storeSettings?.announcement?.active ? '#b45309' : '#64748b',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}
-                >
-                  <Megaphone size={18} />
-                </div>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontSize: '0.88rem', fontWeight: 700, color: '#1e293b' }}>
-                      {isKm ? 'របារប្រកាសលើគេហទំព័រអតិថិជន (Live Customer Banner) :' : 'Live Customer Announcement Banner :'}
-                    </span>
-                    {storeSettings?.announcement?.active ? (
-                      <span style={{ fontSize: '0.72rem', fontWeight: 700, backgroundColor: '#dcfce7', color: '#15803d', padding: '2px 8px', borderRadius: '12px', border: '1px solid #bbf7d0' }}>
-                        🟢 {isKm ? 'កំពុងបើកបង្ហាញលើ App' : 'ACTIVE ON CUSTOMER APP'}
-                      </span>
-                    ) : (
-                      <span style={{ fontSize: '0.72rem', fontWeight: 700, backgroundColor: '#fee2e2', color: '#b91c1c', padding: '2px 8px', borderRadius: '12px', border: '1px solid #fecaca' }}>
-                        ⚪ {isKm ? 'បានបិទការបង្ហាញ' : 'BANNER INACTIVE'}
-                      </span>
-                    )}
-                  </div>
-                  <div style={{ fontSize: '0.82rem', color: '#475569', marginTop: '2px', fontWeight: 500 }}>
-                    {isKm
-                      ? (storeSettings?.announcement?.text_km || 'គ្មានសារប្រកាស')
-                      : (storeSettings?.announcement?.text_en || 'No announcement message')}
-                  </div>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <button
-                  type="button"
-                  onClick={handleOpenEditBanner}
-                  className="btn btn--outline btn--sm"
-                  style={{
-                    fontSize: '0.78rem',
-                    padding: '5px 10px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    backgroundColor: '#ffffff'
-                  }}
-                  title={isKm ? 'កែសម្រួលអត្ថបទ Banner ដោយផ្ទាល់' : 'Edit Banner Text'}
-                >
-                  <Edit2 size={12} />
-                  <span>{isKm ? 'កែអត្ថបទ' : 'Edit Text'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleToggleBannerActive}
-                  style={{
-                    padding: '5px 12px',
-                    fontSize: '0.78rem',
-                    fontWeight: 700,
-                    borderRadius: '6px',
-                    border: '1px solid',
-                    borderColor: storeSettings?.announcement?.active ? '#f87171' : '#15803d',
-                    backgroundColor: storeSettings?.announcement?.active ? '#fff' : '#15803d',
-                    color: storeSettings?.announcement?.active ? '#b91c1c' : '#fff',
-                    cursor: 'pointer',
-                    transition: 'all 0.15s ease'
-                  }}
-                >
-                  {storeSettings?.announcement?.active
-                    ? (isKm ? '🚫 បិទ Banner' : 'Turn Off Banner')
-                    : (isKm ? '✅ បើកបង្ហាញ Banner' : 'Turn On Banner')}
-                </button>
-              </div>
             </div>
 
             <div className="admin-table-container">
@@ -1125,7 +900,7 @@ export const AdminPromos = () => {
           </div>
 
           <div className="form-group">
-            <label className="form-label form-label--required">{t('admin.promo_discount')} (%)</label>
+            <label className="form-label form-label--required">{t('admin.promo_discount')}</label>
             <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
               <input
                 type="number"
@@ -1153,6 +928,81 @@ export const AdminPromos = () => {
               onChange={(e) => setNewDesc(e.target.value)}
               placeholder="e.g. 40% OFF Special VIP Deal"
             />
+          </div>
+
+          {/* Customer Top Announcement Banner Toggle & Editable Text */}
+          <div
+            style={{
+              marginTop: '14px',
+              padding: '12px 14px',
+              borderRadius: '12px',
+              border: showOnBanner ? '1px solid #fecaca' : '1px solid #e2e8f0',
+              backgroundColor: showOnBanner ? '#fff5f5' : '#f8fafc',
+              transition: 'all 0.2s ease'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Megaphone size={16} color={showOnBanner ? '#8b1538' : '#64748b'} />
+                <span style={{ fontSize: '0.86rem', fontWeight: 700, color: '#1e293b' }}>
+                  {isKm ? 'បង្ហាញលើរបារប្រកាសអតិថិជន' : 'Show on Customer Banner'}
+                </span>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={showOnBanner}
+                onClick={() => setShowOnBanner((prev) => !prev)}
+                style={{
+                  position: 'relative',
+                  width: '42px',
+                  height: '24px',
+                  borderRadius: '9999px',
+                  border: 'none',
+                  padding: 0,
+                  cursor: 'pointer',
+                  backgroundColor: showOnBanner ? '#8b1538' : '#cbd5e1',
+                  transition: 'background-color 0.2s ease',
+                  flexShrink: 0
+                }}
+              >
+                <span
+                  style={{
+                    position: 'absolute',
+                    top: '3px',
+                    left: '3px',
+                    width: '18px',
+                    height: '18px',
+                    borderRadius: '50%',
+                    backgroundColor: '#ffffff',
+                    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.2)',
+                    transform: showOnBanner ? 'translateX(18px)' : 'translateX(0)',
+                    transition: 'transform 0.2s cubic-bezier(0.34, 1.35, 0.64, 1)'
+                  }}
+                />
+              </button>
+            </div>
+
+            {showOnBanner && (
+              <div style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <input
+                  type="text"
+                  className="form-input"
+                  value={editBannerKm}
+                  onChange={(e) => setEditBannerKm(e.target.value)}
+                  placeholder={isKm ? 'អត្ថបទប្រកាស (ខ្មែរ)...' : 'Banner text (Khmer)...'}
+                  style={{ fontSize: '0.82rem', padding: '8px 10px' }}
+                />
+                <input
+                  type="text"
+                  className="form-input"
+                  value={editBannerEn}
+                  onChange={(e) => setEditBannerEn(e.target.value)}
+                  placeholder={isKm ? 'អត្ថបទប្រកាស (English)...' : 'Banner text (English)...'}
+                  style={{ fontSize: '0.82rem', padding: '8px 10px' }}
+                />
+              </div>
+            )}
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-sm)', marginTop: 'var(--space-lg)' }}>

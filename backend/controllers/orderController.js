@@ -7,6 +7,7 @@ import { Setting } from '../models/Setting.js';
 import { PromoCode } from '../models/PromoCode.js';
 import { Promo } from '../models/Promo.js';
 import { verifyBakongMd5ServerSide, getGeneratedKhqrMeta } from './paymentController.js';
+import { logSecurityEvent } from '../utils/securityLogger.js';
 
 const escapeRegex = (str = '') => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -164,6 +165,11 @@ export const createOrder = async (req, res) => {
     // Prevent Replay Attack: ensure this Bakong MD5 has never been used for a previous order
     const existingPayment = await Payment.findOne({ khqr_ref: rawMd5 });
     if (existingPayment) {
+      logSecurityEvent(req, {
+        type: 'PAYMENT_FRAUD_ATTEMPT',
+        severity: 'CRITICAL',
+        details: `KHQR Replay Attack blocked: MD5 ${rawMd5} was already used`
+      });
       return res.status(409).json({
         success: false,
         message: 'Security Violation: This Bakong KHQR payment reference has already been used for another order.'
@@ -172,6 +178,11 @@ export const createOrder = async (req, res) => {
 
     const bakongCheck = await verifyBakongMd5ServerSide(rawMd5);
     if (!bakongCheck.isPaid) {
+      logSecurityEvent(req, {
+        type: 'PAYMENT_FRAUD_ATTEMPT',
+        severity: 'HIGH',
+        details: `Unpaid order submission blocked: MD5 ${rawMd5} not verified by Bakong NBC`
+      });
       return res.status(402).json({
         success: false,
         message: 'Payment not verified with Bakong NBC. Please complete the KHQR transfer first.'
@@ -220,14 +231,10 @@ export const createOrder = async (req, res) => {
       });
     }
 
-    // 3b. Enforce Store Open Status on Server (prevents bypassing closed-store UI)
+    // Layer 1 Graceful Payment Honour:
+    // New QR generation is blocked when store is closed, so if a customer already completed
+    // a real Bakong KHQR transfer just before Admin closed the shop, ALWAYS honour & persist their paid order!
     const settings = await Setting.findOne();
-    if (settings && settings.isOpen === false) {
-      return res.status(503).json({
-        success: false,
-        message: 'Phum Yeung Restaurant is currently closed and not accepting orders.'
-      });
-    }
 
     // 4. Server-Side Price Verification: Fetch each dish directly from MongoDB
     let serverSubtotal = 0;
@@ -264,19 +271,9 @@ export const createOrder = async (req, res) => {
       const quantity = Math.max(1, Math.min(99, parseInt(item.quantity, 10) || 1));
       const basePrice = Number(dish.price) || 0;
 
-      // Apply authoritative dish + category discount (matches frontend/admin discount.js)
+      // Single-source-of-truth: apply product-level (per-dish) discount only
       const dishDisc = Number(dish.discount_percent) > 0 ? Number(dish.discount_percent) : 0;
-      const catDiscounts = settings?.categoryDiscounts || {};
-      const rawCat = String(dish.category || '').trim();
-      const catKey = rawCat.toLowerCase();
-      const catDisc = Number(
-        catDiscounts[catKey] ||
-        catDiscounts[rawCat] ||
-        catDiscounts[catKey.replace(/^cat-/, '')] ||
-        catDiscounts[`cat-${catKey}`] ||
-        0
-      ) || 0;
-      const effectiveDisc = Math.min(90, Math.max(0, Math.round(dishDisc + catDisc)));
+      const effectiveDisc = Math.min(90, Math.max(0, Math.round(dishDisc)));
       const truePrice = effectiveDisc > 0
         ? Math.max(0.0244, parseFloat((basePrice * (1 - effectiveDisc / 100)).toFixed(4)))
         : basePrice;

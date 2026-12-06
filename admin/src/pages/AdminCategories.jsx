@@ -141,9 +141,6 @@ export const AdminCategories = () => {
       <div className="admin-topbar">
         <div>
           <h1 className="admin-topbar__title">{t('admin.nav_categories')}</h1>
-          <p style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', margin: '4px 0 0' }}>
-            {t('admin.categories_subtitle')}
-          </p>
         </div>
         <Button variant="primary" size="sm" onClick={handleOpenAdd} icon={<Plus size={16} />}>
           {t('admin.add_category')}

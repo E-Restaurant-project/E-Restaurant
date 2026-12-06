@@ -19,7 +19,21 @@ const userSchema = new mongoose.Schema(
     twoFactorEnabled: { type: Boolean, default: false },
     twoFactorCode: { type: String, default: null },
     twoFactorExpires: { type: Date, default: null },
-    twoFactorSecret: { type: String, default: null }
+    twoFactorSecret: { type: String, default: null },
+    // Bank-Grade Single-Device Session & Suspicious Multi-Location Shield
+    activeSessionId: { type: String, default: null },
+    lastLoginIp: { type: String, default: '' },
+    lastLoginDevice: { type: String, default: '' },
+    lastLoginAt: { type: Date, default: null },
+    lastSeenAt: { type: Date, default: null },
+    recentLoginHistory: [
+      {
+        ip: String,
+        device: String,
+        at: Date
+      }
+    ],
+    securityLockedUntil: { type: Date, default: null }
   },
   { timestamps: true }
 );

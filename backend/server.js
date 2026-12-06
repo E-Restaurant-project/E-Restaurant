@@ -14,6 +14,8 @@ import settingRoutes from './routes/settingRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import paymentRoutes from './routes/paymentRoutes.js';
 import categoryRoutes from './routes/categoryRoutes.js';
+import securityRoutes from './routes/securityRoutes.js';
+import { ipBlockGuard, logSecurityEvent, syncBlockedIpCache } from './utils/securityLogger.js';
 
 // Seed Models
 import { Dish } from './models/Dish.js';
@@ -46,6 +48,7 @@ app.use(helmet({
 // Connect to MongoDB
 connectDB().then(async (conn) => {
   if (conn && mongoose.connection.readyState === 1) {
+    syncBlockedIpCache();
     try {
       const settingExists = await Setting.findOne();
       if (!settingExists) {
@@ -99,30 +102,43 @@ app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
 // SECURITY: Recursive NoSQL Injection Sanitizer (strips MongoDB operators starting with '$' or containing '.')
-const sanitizeNoSql = (obj) => {
-  if (!obj || typeof obj !== 'object') return obj;
+const sanitizeNoSql = (obj, foundRef = { detected: false, keys: [] }) => {
+  if (!obj || typeof obj !== 'object') return foundRef;
   if (Array.isArray(obj)) {
     for (let i = 0; i < obj.length; i++) {
-      sanitizeNoSql(obj[i]);
+      sanitizeNoSql(obj[i], foundRef);
     }
-    return obj;
+    return foundRef;
   }
   for (const key of Object.keys(obj)) {
     if (key.startsWith('$') || key.includes('.')) {
+      foundRef.detected = true;
+      foundRef.keys.push(key);
       delete obj[key];
     } else {
-      sanitizeNoSql(obj[key]);
+      sanitizeNoSql(obj[key], foundRef);
     }
   }
-  return obj;
+  return foundRef;
 };
 
 app.use((req, res, next) => {
-  if (req.body) sanitizeNoSql(req.body);
-  if (req.query) sanitizeNoSql(req.query);
-  if (req.params) sanitizeNoSql(req.params);
+  const found = { detected: false, keys: [] };
+  if (req.body) sanitizeNoSql(req.body, found);
+  if (req.query) sanitizeNoSql(req.query, found);
+  if (req.params) sanitizeNoSql(req.params, found);
+  if (found.detected) {
+    logSecurityEvent(req, {
+      type: 'NOSQL_INJECTION_BLOCKED',
+      severity: 'HIGH',
+      details: `Stripped dangerous MongoDB operator(s): ${found.keys.slice(0, 5).join(', ')}`
+    });
+  }
   next();
 });
+
+// SECURITY: Reject requests from blocked attacker IPs
+app.use('/api', ipBlockGuard);
 
 // Serve static media files (dishes, logos) directly from backend API
 app.get('/images/foods/:filename', serveFoodImage);
@@ -192,9 +208,17 @@ const authLimiter = rateLimit({
   max: 15,
   standardHeaders: true,
   legacyHeaders: false,
-  message: {
-    success: false,
-    message: 'Too many login attempts. Please wait 15 minutes before trying again.'
+  handler: (req, res) => {
+    logSecurityEvent(req, {
+      type: 'RATE_LIMIT_EXCEEDED',
+      severity: 'HIGH',
+      targetEmail: req.body?.email || req.body?.identifier || '',
+      details: 'Auth rate limit exceeded (15+ attempts in 15m)'
+    });
+    res.status(429).json({
+      success: false,
+      message: 'Too many login attempts. Please wait 15 minutes before trying again.'
+    });
   }
 });
 app.use('/api/auth/login', authLimiter);
@@ -237,6 +261,7 @@ app.use('/api/settings', settingRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/categories', categoryRoutes);
+app.use('/api/security', securityRoutes);
 
 // Global Error Handler
 app.use((err, req, res, next) => {

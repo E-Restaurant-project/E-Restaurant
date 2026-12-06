@@ -7,6 +7,7 @@ import {
   ShoppingBag,
   Tag,
   Users,
+  ShieldAlert,
   Settings,
   User,
   LogOut,
@@ -156,6 +157,18 @@ export const AdminSidebar = ({
         >
           <Users size={18} style={{ flexShrink: 0 }} />
           <span>{t('admin.nav_customers')}</span>
+        </NavLink>
+
+        <NavLink
+          to="/admin/security"
+          onClick={handleNavClick}
+          className={({ isActive }) =>
+            `admin-sidebar__link ${isActive ? 'admin-sidebar__link--active' : ''}`
+          }
+          title={collapsed ? (isKm ? 'សុវត្ថិភាព' : 'Security') : undefined}
+        >
+          <ShieldAlert size={18} style={{ flexShrink: 0 }} />
+          <span>{isKm ? 'សុវត្ថិភាព' : 'Security'}</span>
         </NavLink>
 
         <NavLink

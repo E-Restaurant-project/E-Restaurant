@@ -10,6 +10,7 @@ import { AdminPromos } from './pages/AdminPromos';
 import { AdminCustomers } from './pages/AdminCustomers';
 import { AdminSettings } from './pages/AdminSettings';
 import { AdminProfile } from './pages/AdminProfile';
+import { AdminSecurity } from './pages/AdminSecurity';
 
 export function App() {
   return (
@@ -29,6 +30,7 @@ export function App() {
         <Route path="/promos" element={<AdminPromos />} />
         <Route path="/customers" element={<AdminCustomers />} />
         <Route path="/settings" element={<AdminSettings />} />
+        <Route path="/security" element={<AdminSecurity />} />
         <Route path="/profile" element={<AdminProfile />} />
 
         {/* /admin prefix routes for full compatibility */}
@@ -40,6 +42,7 @@ export function App() {
         <Route path="/admin/promos" element={<AdminPromos />} />
         <Route path="/admin/customers" element={<AdminCustomers />} />
         <Route path="/admin/settings" element={<AdminSettings />} />
+        <Route path="/admin/security" element={<AdminSecurity />} />
         <Route path="/admin/profile" element={<AdminProfile />} />
       </Route>
 

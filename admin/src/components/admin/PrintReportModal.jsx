@@ -1,8 +1,6 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Printer,
-  CheckSquare,
-  Square,
   FileSpreadsheet
 } from 'lucide-react';
 import { Modal } from '../common/Modal';
@@ -15,22 +13,26 @@ export const PrintReportModal = ({
   onClose,
   orders = [],
   adminUser = null,
-  preSelectedOrderIds = []
+  preSelectedOrderIds = [],
+  dateLabel = ''
 }) => {
   const { language } = useLanguage();
   const isKm = language === 'km';
 
   // Selected Order IDs Set for Specific Item Selection
   const [selectedOrderIds, setSelectedOrderIds] = useState(new Set());
+  const wasOpenRef = useRef(false);
 
-  // Automatically update selectedOrderIds when modal opens or orders / preSelectedOrderIds change
+  // Initialize selection ONLY when modal transitions from closed -> open (prevents background polling from resetting deselected items!)
   useEffect(() => {
-    if (!isOpen) return;
-    if (preSelectedOrderIds && preSelectedOrderIds.length > 0) {
-      setSelectedOrderIds(new Set(preSelectedOrderIds.map(String)));
-    } else {
-      setSelectedOrderIds(new Set(orders.map((o) => String(o.id || o.order_id || o._id))));
+    if (isOpen && !wasOpenRef.current) {
+      if (preSelectedOrderIds && preSelectedOrderIds.length > 0) {
+        setSelectedOrderIds(new Set(preSelectedOrderIds.map(String)));
+      } else {
+        setSelectedOrderIds(new Set(orders.map((o) => String(o.id || o.order_id || o._id))));
+      }
     }
+    wasOpenRef.current = isOpen;
   }, [isOpen, orders, preSelectedOrderIds]);
 
   // Toggle single order selection
@@ -76,7 +78,8 @@ export const PrintReportModal = ({
     printOrdersReport({
       orders: ordersToPrint,
       filterMeta: {
-        specificCount: ordersToPrint.length
+        specificCount: ordersToPrint.length,
+        ...(dateLabel ? { date: dateLabel } : {})
       },
       adminUser,
       isKm
@@ -88,7 +91,8 @@ export const PrintReportModal = ({
     exportOrdersReportToExcel({
       orders: ordersToPrint,
       filterMeta: {
-        specificCount: ordersToPrint.length
+        specificCount: ordersToPrint.length,
+        ...(dateLabel ? { date: dateLabel } : {})
       },
       adminUser,
       isKm
@@ -99,60 +103,37 @@ export const PrintReportModal = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={isKm ? '🖨️ ជ្រើសរើសការកុម្ម៉ង់ដើម្បីបោះពុម្ព (Select Orders to Print)' : '🖨️ Select Orders to Print'}
+      title={isKm ? 'ជ្រើសរើសការកុម្ម៉ង់ដើម្បីបោះពុម្ព' : 'Select Orders to Print'}
       maxWidth="820px"
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-        {/* Selection Toolbar Header with Checkbox Controls */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', paddingBottom: '4px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <button
-              type="button"
-              onClick={toggleSelectAll}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '5px 12px',
-                borderRadius: '6px',
-                border: '1px solid #cbd5e1',
-                background: '#ffffff',
-                fontSize: '0.82rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                color: '#334155',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              {selectedOrderIds.size === orders.length && orders.length > 0 ? (
-                <CheckSquare size={16} color="var(--color-primary, #881337)" />
-              ) : (
-                <Square size={16} color="#94a3b8" />
-              )}
-              <span>
-                {selectedOrderIds.size === orders.length && orders.length > 0
-                  ? (isKm ? 'ដកការជ្រើសទាំងអស់' : 'Deselect All')
-                  : (isKm ? 'ជ្រើសទាំងអស់' : 'Select All')}
-              </span>
-            </button>
-
-            <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#0f172a' }}>
-              {isKm ? `បានជ្រើសរើស ` : `Selected `}
-              <span style={{ color: 'var(--color-primary, #881337)', fontSize: '0.98rem' }}>{ordersToPrint.length}</span>
-              {isKm ? ` នៃ ` : ` of `}
-              <span>{orders.length}</span>
-              {isKm ? ` ការកុម្ម៉ង់` : ` orders`}
-            </span>
-          </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        {/* Clean Summary Header (Select/Deselect All is handled directly by the table header checkbox) */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+          <span style={{ fontSize: '0.86rem', fontWeight: 700, color: '#0f172a' }}>
+            {isKm ? `បានជ្រើសរើស ` : `Selected `}
+            <span style={{ color: 'var(--color-primary, #881337)', fontSize: '0.98rem' }}>{ordersToPrint.length}</span>
+            {isKm ? ` នៃ ` : ` of `}
+            <span>{orders.length}</span>
+            {isKm ? ` ការកុម្ម៉ង់` : ` orders`}
+          </span>
 
           <div style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--color-primary, #881337)' }}>
             {isKm ? 'ចំណូលសរុប៖ ' : 'Total: '}
-            ${reportTotals.totalUSD.toFixed(2)} ({reportTotals.totalKHR.toLocaleString()} ៛)
+            ${reportTotals.totalUSD.toFixed(2)} ({Math.round(reportTotals.totalKHR).toLocaleString()} ៛)
           </div>
         </div>
 
         {/* Orders Table with Individual Row Checkboxes */}
-        <div style={{ maxHeight: '420px', overflowY: 'auto', border: '1.5px solid #e2e8f0', borderRadius: '8px' }}>
+        <div
+          className="modal-body"
+          style={{
+            padding: 0,
+            maxHeight: '420px',
+            overflowY: 'auto',
+            border: '1.5px solid #e2e8f0',
+            borderRadius: '8px'
+          }}
+        >
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
             <thead style={{ position: 'sticky', top: 0, backgroundColor: '#881337', color: '#ffffff', zIndex: 10 }}>
               <tr>
@@ -258,7 +239,7 @@ export const PrintReportModal = ({
                 fontWeight: 700
               }}
             >
-              {isKm ? `📊 នាំចេញជា Excel (${ordersToPrint.length})` : `📊 Export Excel (${ordersToPrint.length})`}
+              {isKm ? `នាំចេញជា Excel (${ordersToPrint.length})` : `Export Excel (${ordersToPrint.length})`}
             </Button>
             <Button
               variant="primary"
@@ -266,7 +247,7 @@ export const PrintReportModal = ({
               disabled={ordersToPrint.length === 0}
               icon={<Printer size={16} />}
             >
-              {isKm ? `🖨️ បោះពុម្ព ${ordersToPrint.length} ការកុម្ម៉ង់` : `🖨️ Print Selected (${ordersToPrint.length})`}
+              {isKm ? `បោះពុម្ព (${ordersToPrint.length})` : `Print (${ordersToPrint.length})`}
             </Button>
           </div>
         </div>

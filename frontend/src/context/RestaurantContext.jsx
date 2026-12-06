@@ -287,17 +287,15 @@ export const RestaurantProvider = ({ children }) => {
     };
     newOrder.orderId = newOrder.id;
 
-    setOrders((prev) => [newOrder, ...prev]);
-    // Call Node.js API
-    try {
-      const res = await apiService.createOrder(newOrder);
-      if (res && res.success && res.data) {
-        return res.data;
-      }
-    } catch (err) {
-      console.warn('[RestaurantContext] createOrder error:', err);
+    // Strictly await backend verification & persistence (never swallow 402/503 errors)
+    const res = await apiService.createOrder(newOrder);
+    if (!res || !res.success) {
+      throw new Error(res?.error || res?.message || 'Failed to create order. Please try again.');
     }
-    return newOrder;
+
+    const savedOrder = res.data || newOrder;
+    setOrders((prev) => [savedOrder, ...prev]);
+    return savedOrder;
   };
 
   const updateOrderStatus = async (orderId, newStatus) => {

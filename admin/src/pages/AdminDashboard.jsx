@@ -13,7 +13,8 @@ import {
   Filter,
   Save,
   Power,
-  Settings
+  Settings,
+  AlertTriangle
 } from 'lucide-react';
 import { useLanguage } from '../hooks/useLanguage';
 import { useRestaurant } from '../hooks/useRestaurant';
@@ -21,6 +22,8 @@ import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
 import { printOrdersReport } from '../utils/printReport';
 import { PrintReportModal } from '../components/admin/PrintReportModal';
+import { Modal } from '../components/common/Modal';
+import { CustomDatePicker } from '../components/common/CustomDatePicker';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { getImageUrl } from '../config/api';
@@ -31,7 +34,10 @@ export const AdminDashboard = () => {
   const { user } = useAuth();
   const { showToast } = useToast();
   const [isPrintModalOpen, setIsPrintModalOpen] = React.useState(false);
-  const [dashboardPeriod, setDashboardPeriod] = React.useState('all'); // 'all' | 'today' | 'yesterday' | 'week' | 'month'
+  const [isCloseConfirmOpen, setIsCloseConfirmOpen] = React.useState(false);
+  const [dashboardPeriod, setDashboardPeriod] = React.useState('all'); // 'all' | 'today' | 'yesterday' | 'week' | 'month' | 'custom'
+  const [customStartDate, setCustomStartDate] = React.useState('');
+  const [customEndDate, setCustomEndDate] = React.useState('');
   const isKm = language === 'km';
 
   const [isSavingSettings, setIsSavingSettings] = React.useState(false);
@@ -122,13 +128,16 @@ export const AdminDashboard = () => {
       start = wStart;
     } else if (dashboardPeriod === 'month') {
       start = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0);
+    } else if (dashboardPeriod === 'custom' && customStartDate) {
+      start = new Date(`${customStartDate}T00:00:00`);
+      end = new Date(`${customEndDate || customStartDate}T23:59:59.999`);
     }
 
     return orders.filter((o) => {
       const t = new Date(o.created_at || o.createdAt || Date.now()).getTime();
       return (!start || t >= start.getTime()) && (!end || t <= end.getTime());
     });
-  }, [orders, dashboardPeriod]);
+  }, [orders, dashboardPeriod, customStartDate, customEndDate]);
 
   const periodRevenue = React.useMemo(() => {
     return periodOrders
@@ -139,18 +148,28 @@ export const AdminDashboard = () => {
   const recentOrders = periodOrders.slice(0, 5);
   const popularDishes = dishes.slice(0, 4);
 
-  // Sales by category calculation
+  // Sales by category calculation (excludes cancelled orders & matches id/_id/dishId)
   const categorySales = React.useMemo(() => {
     const map = {};
     periodOrders.forEach((o) => {
+      if (o.status === 'cancelled') return;
       o.items?.forEach((it) => {
-        const dish = dishes.find((d) => d.id === it.dishId);
+        const dish = dishes.find((d) => d.id === it.dishId || d._id === it.dishId || d.dishId === it.dishId);
         const cat = dish?.category || 'Other';
-        map[cat] = (map[cat] || 0) + it.price * it.quantity;
+        map[cat] = (map[cat] || 0) + (Number(it.price) || 0) * (Number(it.quantity) || 1);
       });
     });
     return Object.entries(map).sort((a, b) => b[1] - a[1]);
   }, [periodOrders, dishes]);
+
+  const activePeriodLabel = React.useMemo(() => {
+    if (dashboardPeriod === 'custom' && customStartDate) {
+      return customEndDate && customEndDate !== customStartDate
+        ? `${customStartDate} → ${customEndDate}`
+        : customStartDate;
+    }
+    return periodOptions.find((p) => p.id === dashboardPeriod)?.label || '';
+  }, [dashboardPeriod, customStartDate, customEndDate, periodOptions]);
 
   const getStatusBadge = (status) => {
     switch (status) {
@@ -173,20 +192,21 @@ export const AdminDashboard = () => {
       <div className="admin-topbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div>
           <h1 className="admin-topbar__title">{t('admin.nav_dashboard')}</h1>
-          <p style={{ margin: '2px 0 0 0', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
-            {isKm ? 'ទិដ្ឋភាពទូទៅនៃប្រតិបត្តិការ និងការលក់របស់ភោជនីយដ្ឋាន' : 'Overview of restaurant operations and sales'}
-          </p>
         </div>
 
         {/* Visible Filter Toolbar & Action Buttons */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           {/* Visible Period Filter Buttons on Screen */}
-          <div style={{ display: 'flex', background: '#f1f5f9', padding: '3px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '3px', background: '#f1f5f9', padding: '3px', borderRadius: '8px', border: '1px solid #e2e8f0', flexWrap: 'wrap' }}>
             {periodOptions.map((opt) => (
               <button
                 key={opt.id}
                 type="button"
-                onClick={() => setDashboardPeriod(opt.id)}
+                onClick={() => {
+                  setDashboardPeriod(opt.id);
+                  setCustomStartDate('');
+                  setCustomEndDate('');
+                }}
                 style={{
                   padding: '6px 11px',
                   borderRadius: '6px',
@@ -202,6 +222,26 @@ export const AdminDashboard = () => {
                 {opt.label}
               </button>
             ))}
+
+            {/* Custom Branded Compact Date Range Picker (ចាប់ពី → ដល់) */}
+            <CustomDatePicker
+              mode="range"
+              startDate={dashboardPeriod === 'custom' ? customStartDate : ''}
+              endDate={dashboardPeriod === 'custom' ? customEndDate : ''}
+              active={dashboardPeriod === 'custom' && Boolean(customStartDate)}
+              placeholder={isKm ? 'កំណត់ថ្ងៃ' : 'Date Range'}
+              onRangeChange={({ start, end }) => {
+                if (start) {
+                  setCustomStartDate(start);
+                  setCustomEndDate(end || start);
+                  setDashboardPeriod('custom');
+                } else {
+                  setCustomStartDate('');
+                  setCustomEndDate('');
+                  setDashboardPeriod('all');
+                }
+              }}
+            />
           </div>
 
           {/* Filter & Print Report Button */}
@@ -212,7 +252,7 @@ export const AdminDashboard = () => {
             icon={<Printer size={16} />}
             style={{ fontWeight: 700 }}
           >
-            {isKm ? '🖨️ តម្រង & បោះពុម្ព (Print)' : '🖨️ Filter & Print'}
+            {isKm ? 'បោះពុម្ពរបាយការណ៍' : 'Print Report'}
           </Button>
 
           <Link to="/admin/menu?action=add">
@@ -275,7 +315,10 @@ export const AdminDashboard = () => {
 
               <button
                 type="button"
-                onClick={() => handleToggleStoreOpen(false)}
+                onClick={() => {
+                  if (!quickSettings.isOpen) return;
+                  setIsCloseConfirmOpen(true);
+                }}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -549,13 +592,100 @@ export const AdminDashboard = () => {
           </div>
         </div>
 
-        {/* Print Filter & Live Preview Modal */}
+        {/* Print Filter & Live Preview Modal (strictly uses active date-filtered periodOrders) */}
         <PrintReportModal
           isOpen={isPrintModalOpen}
           onClose={() => setIsPrintModalOpen(false)}
-          orders={orders}
+          orders={periodOrders}
           adminUser={user}
+          dateLabel={activePeriodLabel}
         />
+
+        {/* Anti-Accidental Close Store Confirmation Modal */}
+        <Modal
+          isOpen={isCloseConfirmOpen}
+          onClose={() => setIsCloseConfirmOpen(false)}
+          title={isKm ? 'បញ្ជាក់ការបិទហាង (Close Store)' : 'Confirm Store Closure'}
+          maxWidth="440px"
+        >
+          {(() => {
+            const activePendingOrders = (orders || []).filter((o) =>
+              ['pending', 'confirmed', 'preparing', 'delivering'].includes(o.status || o.order_status)
+            ).length;
+            const activeCheckouts = Number(storeSettings?.activeCheckoutCount || 0);
+
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
+                  <div
+                    style={{
+                      width: '40px',
+                      height: '40px',
+                      borderRadius: '10px',
+                      backgroundColor: '#fee2e2',
+                      color: '#dc2626',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0
+                    }}
+                  >
+                    <AlertTriangle size={20} />
+                  </div>
+                  <div style={{ fontSize: '0.9rem', color: '#334155', lineHeight: 1.55 }}>
+                    {isKm
+                      ? 'តើអ្នកពិតជាចង់បិទហាងផ្អាកការទទួលកុម្ម៉ង់ថ្មីមែនទេ? អតិថិជនថ្មីនឹងមិនអាចបង្កើត QR បង់ប្រាក់បានទេ ប៉ុន្តែអតិថិជនដែលបានស្កេនបង់ប្រាក់រួចហើយនៅតែត្រូវបានរក្សាទុក Order ដោយសុវត្ថិភាព។'
+                      : 'Are you sure you want to close the store? New customers will not be able to generate KHQR codes, while anyone who already paid will still have their order safely recorded.'}
+                  </div>
+                </div>
+
+                {(activePendingOrders > 0 || activeCheckouts > 0) && (
+                  <div
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: '10px',
+                      backgroundColor: '#fffbeb',
+                      border: '1px solid #fde68a',
+                      color: '#92400e',
+                      fontSize: '0.82rem',
+                      fontWeight: 600,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '4px'
+                    }}
+                  >
+                    {activeCheckouts > 0 && (
+                      <div>
+                        • {isKm ? `កំពុងមានអតិថិជន ${activeCheckouts} នាក់កំពុងស្កេនបង់ប្រាក់ KHQR ឥឡូវនេះ` : `${activeCheckouts} customer(s) currently scanning KHQR`}
+                      </div>
+                    )}
+                    {activePendingOrders > 0 && (
+                      <div>
+                        • {isKm ? `កំពុងមានការកុម្ម៉ង់ ${activePendingOrders} កំពុងដំណើរការ` : `${activePendingOrders} order(s) currently in progress`}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '6px' }}>
+                  <Button variant="ghost" onClick={() => setIsCloseConfirmOpen(false)}>
+                    {isKm ? 'បោះបង់' : 'Cancel'}
+                  </Button>
+                  <Button
+                    variant="primary"
+                    onClick={async () => {
+                      setIsCloseConfirmOpen(false);
+                      await handleToggleStoreOpen(false);
+                    }}
+                    style={{ backgroundColor: '#b91c1c', borderColor: '#b91c1c' }}
+                  >
+                    {isKm ? 'បញ្ជាក់ការបិទហាង' : 'Confirm Close Store'}
+                  </Button>
+                </div>
+              </div>
+            );
+          })()}
+        </Modal>
       </div>
     </div>
   );

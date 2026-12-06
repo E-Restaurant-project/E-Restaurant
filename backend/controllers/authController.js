@@ -6,11 +6,137 @@ import { User } from '../models/User.js';
 import { Order } from '../models/Order.js';
 import { sendVerificationEmail, sendAdmin2FAEmail, sendPasswordResetEmail } from '../config/mailer.js';
 import { getJwtSecret } from '../middleware/authMiddleware.js';
+import { logSecurityEvent, getClientIp, isLocalIp } from '../utils/securityLogger.js';
 
-const generateToken = (id) => {
-  return jwt.sign({ id }, getJwtSecret(), {
+const generateToken = (id, sid = null) => {
+  const payload = sid ? { id, sid } : { id };
+  return jwt.sign(payload, getJwtSecret(), {
     expiresIn: '30d'
   });
+};
+
+/**
+ * Bank-Grade Single-Device Session & Suspicious Multi-Location Shield:
+ * 1. Enforces strictly ONE active device per Admin account (new login immediately revokes old device).
+ * 2. Detects impossible/suspicious multi-location logins (3+ distinct IPs in 30 mins even with correct password)
+ *    and temporarily locks the account for 15 minutes at 4+ distinct IPs.
+ */
+const issueExclusiveAdminSession = async (admin, req) => {
+  const now = new Date();
+  const currentIp = getClientIp(req);
+  const currentDevice = String(req.headers?.['user-agent'] || 'Unknown Device').slice(0, 140);
+
+  // Check active security lock (never lock localhost dev testing)
+  if (!isLocalIp(currentIp) && admin.securityLockedUntil && now < admin.securityLockedUntil) {
+    const minsLeft = Math.ceil((admin.securityLockedUntil.getTime() - now.getTime()) / 60000);
+    return {
+      locked: true,
+      message: `Security Lock: Too many logins from different locations/devices. Account locked for ${minsLeft} minute(s).`
+    };
+  }
+
+  // Analyze recent login history within last 30 minutes
+  const windowStart = Date.now() - 30 * 60 * 1000;
+  const recent = (admin.recentLoginHistory || []).filter(
+    (entry) => entry?.at && new Date(entry.at).getTime() >= windowStart
+  );
+  const distinctIps = new Set(recent.map((e) => e.ip).filter(Boolean));
+  if (!isLocalIp(currentIp)) {
+    distinctIps.add(currentIp);
+  }
+
+  // 4+ distinct IPs in 30 mins -> Bank-style Temporary Security Lock (15 mins) + Revoke active session
+  if (!isLocalIp(currentIp) && distinctIps.size >= 4) {
+    admin.securityLockedUntil = new Date(Date.now() + 15 * 60 * 1000);
+    admin.activeSessionId = null;
+    await admin.save();
+
+    logSecurityEvent(req, {
+      type: 'SUSPICIOUS_MULTI_DEVICE_LOGIN',
+      severity: 'CRITICAL',
+      targetEmail: admin.email,
+      details: `Account temporarily locked (15m): valid logins detected from ${distinctIps.size} different IPs within 30 minutes (${Array.from(distinctIps).join(', ')})`
+    });
+
+    return {
+      locked: true,
+      message: 'Security Lock: Suspicious logins from multiple locations detected. Account temporarily locked for 15 minutes.'
+    };
+  }
+
+  // 3 distinct IPs in 30 mins -> High-priority security warning alert
+  if (!isLocalIp(currentIp) && distinctIps.size >= 3) {
+    logSecurityEvent(req, {
+      type: 'SUSPICIOUS_MULTI_DEVICE_LOGIN',
+      severity: 'CRITICAL',
+      targetEmail: admin.email,
+      details: `Warning: Admin account accessed from ${distinctIps.size} distinct IPs within 30 minutes (${Array.from(distinctIps).join(', ')})`
+    });
+  }
+
+  // If another device was already logged in, log revocation of previous device
+  if (
+    admin.activeSessionId &&
+    ((admin.lastLoginIp && admin.lastLoginIp !== currentIp) ||
+      (admin.lastLoginDevice && admin.lastLoginDevice !== currentDevice))
+  ) {
+    logSecurityEvent(req, {
+      type: 'ADMIN_SESSION_REVOKED',
+      severity: 'MEDIUM',
+      targetEmail: admin.email,
+      details: `Previous device (${admin.lastLoginIp || 'unknown'}) automatically signed out due to new login from ${currentIp}`
+    });
+  }
+
+  // Issue exclusive single-device session ID
+  const newSessionId = crypto.randomBytes(16).toString('hex');
+  admin.activeSessionId = newSessionId;
+  admin.lastLoginIp = currentIp;
+  admin.lastLoginDevice = currentDevice;
+  admin.lastLoginAt = now;
+  admin.lastSeenAt = now;
+  admin.securityLockedUntil = null;
+  admin.recentLoginHistory = [...recent, { ip: currentIp, device: currentDevice, at: now }].slice(-10);
+  await admin.save();
+
+  // Record successful Admin Login in Security Audit Log
+  logSecurityEvent(req, {
+    type: 'ADMIN_LOGIN_SUCCESS',
+    severity: 'LOW',
+    targetEmail: admin.email,
+    details: `${admin.name || 'Admin'} signed in (${currentDevice.slice(0, 80)})`
+  });
+
+  return {
+    locked: false,
+    token: generateToken(admin._id, newSessionId)
+  };
+};
+
+// ==========================================
+// 1b. Admin Logout (Revoke Server Session & Record Audit Log)
+// ==========================================
+export const adminLogout = async (req, res) => {
+  try {
+    if (req.user?._id) {
+      const admin = await User.findById(req.user._id);
+      if (admin) {
+        admin.activeSessionId = null;
+        admin.lastSeenAt = null;
+        await admin.save();
+
+        await logSecurityEvent(req, {
+          type: 'ADMIN_LOGOUT',
+          severity: 'LOW',
+          targetEmail: admin.email,
+          details: `${admin.name || 'Admin'} signed out`
+        });
+      }
+    }
+    return res.json({ success: true, message: 'Signed out successfully' });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
 };
 
 const generate6DigitCode = () => {
@@ -32,6 +158,12 @@ export const login = async (req, res) => {
     let admin = await User.findOne({ email: cleanEmail });
 
     if (!admin || admin.role !== 'admin') {
+      logSecurityEvent(req, {
+        type: 'ADMIN_LOGIN_FAILED',
+        severity: 'HIGH',
+        targetEmail: cleanEmail,
+        details: 'Admin login failed: non-existent or non-admin account'
+      });
       return res.status(401).json({ success: false, message: 'Invalid administrator credentials or access denied' });
     }
 
@@ -39,12 +171,21 @@ export const login = async (req, res) => {
     const isMatch = await admin.comparePassword(password);
 
     if (!isMatch) {
+      logSecurityEvent(req, {
+        type: 'ADMIN_LOGIN_FAILED',
+        severity: 'HIGH',
+        targetEmail: cleanEmail,
+        details: 'Admin login failed: incorrect password'
+      });
       return res.status(401).json({ success: false, message: 'Invalid email or password' });
     }
 
-    // If 2FA is NOT explicitly enabled, grant immediate authenticated access
+    // If 2FA is NOT explicitly enabled, issue exclusive single-device session
     if (!admin.twoFactorEnabled) {
-      const token = generateToken(admin._id);
+      const sessionRes = await issueExclusiveAdminSession(admin, req);
+      if (sessionRes.locked) {
+        return res.status(423).json({ success: false, message: sessionRes.message });
+      }
       return res.json({
         success: true,
         requires2FA: false,
@@ -54,7 +195,7 @@ export const login = async (req, res) => {
           name: admin.name,
           email: admin.email,
           role: admin.role,
-          token
+          token: sessionRes.token
         }
       });
     }
@@ -145,18 +286,25 @@ export const verifyAdmin2FA = async (req, res) => {
     console.log(`[Admin 2FA] Verification attempt for ${cleanEmail}: ${isValid ? 'PASSED via ' + authMethod : 'FAILED'}`);
 
     if (!isValid) {
+      logSecurityEvent(req, {
+        type: 'ADMIN_2FA_FAILED',
+        severity: 'CRITICAL',
+        targetEmail: cleanEmail,
+        details: 'Admin 2FA verification failed: invalid or expired code'
+      });
       return res.status(400).json({
         success: false,
         message: 'Invalid or expired 2FA code. Please check your Google Authenticator app.'
       });
     }
 
-    // Clear one-time email 2FA code on success
+    // Clear one-time email 2FA code on success & issue exclusive single-device session
     admin.twoFactorCode = null;
     admin.twoFactorExpires = null;
-    await admin.save();
-
-    const token = generateToken(admin._id);
+    const sessionRes = await issueExclusiveAdminSession(admin, req);
+    if (sessionRes.locked) {
+      return res.status(423).json({ success: false, message: sessionRes.message });
+    }
 
     return res.json({
       success: true,
@@ -166,7 +314,7 @@ export const verifyAdmin2FA = async (req, res) => {
         name: admin.name,
         email: admin.email,
         role: admin.role,
-        token
+        token: sessionRes.token
       }
     });
   } catch (error) {
@@ -638,7 +786,21 @@ export const getAdmins = async (req, res) => {
       .select('-password -twoFactorSecret -twoFactorCode -resetPasswordCode -verificationCode')
       .sort({ createdAt: 1 })
       .lean();
-    res.json({ success: true, count: admins.length, data: admins });
+
+    const ONLINE_WINDOW_MS = 5 * 60 * 1000; // 5 minutes heartbeat window
+    const now = Date.now();
+    const enriched = admins.map((a) => {
+      const lastActivity = a.lastSeenAt || a.lastLoginAt;
+      const isOnline = Boolean(
+        a.activeSessionId &&
+        lastActivity &&
+        now - new Date(lastActivity).getTime() < ONLINE_WINDOW_MS
+      );
+      const { activeSessionId, ...safeAdmin } = a;
+      return { ...safeAdmin, isOnline };
+    });
+
+    res.json({ success: true, count: enriched.length, data: enriched });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
