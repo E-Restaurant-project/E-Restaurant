@@ -66,37 +66,17 @@ export const apiService = {
   // Categories
   getCategories: async () => request('/categories'),
 
-  // Dishes
+  // Dishes (Customer read-only)
   getDishes: async () => request('/dishes'),
   getDish: async (id) => request(`/dishes/${id}`),
-  createDish: async (dishData) => request('/dishes', { method: 'POST', body: JSON.stringify(dishData) }),
-  updateDish: async (id, dishData) => request(`/dishes/${id}`, { method: 'PUT', body: JSON.stringify(dishData) }),
-  deleteDish: async (id) => request(`/dishes/${id}`, { method: 'DELETE' }),
-  uploadDishImage: async (file) => {
-    try {
-      const formData = new FormData();
-      formData.append('image', file);
-      const res = await fetch(`${API_BASE}/dishes/upload`, {
-        method: 'POST',
-        headers: {
-          ...getAuthHeaders()
-        },
-        body: formData
-      });
-      return await res.json();
-    } catch (err) {
-      return { success: false, error: err.message };
-    }
-  },
 
   // Orders (Customer)
   getOrder: async (orderId) => request(`/orders/${orderId}`),
   getMyOrders: async () => request('/orders/my-orders'),
   createOrder: async (orderData) => request('/orders', { method: 'POST', body: JSON.stringify(orderData) }),
 
-  // Promos (Customer read-only)
-  getPromos: async () => request('/promos'),
-  validatePromo: async (code) => request(`/promos/validate/${code}`),
+  // Promos (Customer validate-only)
+  validatePromo: async (code) => request(`/promos/validate/${encodeURIComponent(code)}`),
 
   // Settings (Customer read-only)
   getSettings: async () => request('/settings'),
@@ -123,7 +103,5 @@ export const apiService = {
   generateBakongKHQR: async (paymentData) =>
     request('/payments/bakong/generate', { method: 'POST', body: JSON.stringify(paymentData) }),
   checkBakongTransaction: async (md5) =>
-    request('/payments/bakong/check-md5', { method: 'POST', body: JSON.stringify({ md5 }) }),
-  simulatePaymentSuccess: async (md5) =>
-    request('/payments/bakong/simulate-success', { method: 'POST', body: JSON.stringify({ md5 }) })
+    request('/payments/bakong/check-md5', { method: 'POST', body: JSON.stringify({ md5 }) })
 };

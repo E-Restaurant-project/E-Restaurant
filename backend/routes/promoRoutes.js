@@ -11,7 +11,7 @@ import { protectAdmin } from '../middleware/authMiddleware.js';
 const router = express.Router();
 
 router.route('/')
-  .get(getPromos)
+  .get(protectAdmin, getPromos)
   .post(protectAdmin, createPromo);
 
 router.route('/validate/:code')

@@ -73,12 +73,13 @@ const storage = multer.diskStorage({
 });
 
 const fileFilter = (req, file, cb) => {
-  const allowed = /jpeg|jpg|png|webp|avif/;
+  const allowedExt = /^(jpeg|jpg|png|webp|avif)$/;
+  const allowedMime = /^image\/(jpeg|jpg|png|webp|avif)$/;
   const ext = path.extname(file.originalname).toLowerCase().replace('.', '');
-  if (allowed.test(ext) || allowed.test(file.mimetype)) {
+  if (allowedExt.test(ext) && allowedMime.test(file.mimetype)) {
     cb(null, true);
   } else {
-    cb(new Error('Only image files (JPG, PNG, WebP) are allowed'));
+    cb(new Error('Only image files (JPG, PNG, WebP, AVIF) are allowed'));
   }
 };
 
@@ -172,9 +173,10 @@ export const getDishes = async (req, res) => {
       query.featured = true;
     }
     if (search) {
+      const safeSearch = String(search).slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       query.$or = [
-        { name_km: { $regex: search, $options: 'i' } },
-        { name_en: { $regex: search, $options: 'i' } }
+        { name_km: { $regex: safeSearch, $options: 'i' } },
+        { name_en: { $regex: safeSearch, $options: 'i' } }
       ];
     }
 

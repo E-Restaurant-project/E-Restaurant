@@ -79,7 +79,7 @@ const allowedOrigins = [
 
 app.use(cors({
   origin: (origin, callback) => {
-    // Allow non-browser requests or matching origins
+    // Allow non-browser requests or explicitly whitelisted origins
     if (!origin || allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
@@ -87,24 +87,42 @@ app.use(cors({
     if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
       return callback(null, true);
     }
-    // Allow Vercel preview & production deployments
-    if (/\.vercel\.app$/.test(origin)) {
-      return callback(null, true);
-    }
-    // Allow Cloudflare Workers & Pages deployments
-    if (/\.(workers|pages)\.dev$/.test(origin)) {
-      return callback(null, true);
-    }
-    // Allow Render deployments
-    if (/\.onrender\.com$/.test(origin)) {
+    // SECURITY: Only allow this project's own Vercel/Render preview & production domains (not arbitrary *.vercel.app)
+    if (/^https:\/\/(e-restaurant|phum-yeung)(-[a-z0-9-]+)?\.(vercel\.app|onrender\.com)$/.test(origin)) {
       return callback(null, true);
     }
     return callback(new Error(`CORS blocked origin: ${origin}`));
   },
   credentials: true
 }));
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+
+// SECURITY: Recursive NoSQL Injection Sanitizer (strips MongoDB operators starting with '$' or containing '.')
+const sanitizeNoSql = (obj) => {
+  if (!obj || typeof obj !== 'object') return obj;
+  if (Array.isArray(obj)) {
+    for (let i = 0; i < obj.length; i++) {
+      sanitizeNoSql(obj[i]);
+    }
+    return obj;
+  }
+  for (const key of Object.keys(obj)) {
+    if (key.startsWith('$') || key.includes('.')) {
+      delete obj[key];
+    } else {
+      sanitizeNoSql(obj[key]);
+    }
+  }
+  return obj;
+};
+
+app.use((req, res, next) => {
+  if (req.body) sanitizeNoSql(req.body);
+  if (req.query) sanitizeNoSql(req.query);
+  if (req.params) sanitizeNoSql(req.params);
+  next();
+});
 
 // Serve static media files (dishes, logos) directly from backend API
 app.get('/images/foods/:filename', serveFoodImage);
@@ -182,10 +200,23 @@ const authLimiter = rateLimit({
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/admin/login', authLimiter);
 app.use('/api/auth/admin/verify-2fa', authLimiter);
+app.use('/api/auth/admin/resend-2fa', authLimiter);
+app.use('/api/auth/register', authLimiter);
+app.use('/api/auth/customer/register', authLimiter);
+app.use('/api/auth/customer-login', authLimiter);
 app.use('/api/auth/customer/login', authLimiter);
+app.use('/api/auth/verify', authLimiter);
+app.use('/api/auth/verify-code', authLimiter);
 app.use('/api/auth/customer/verify', authLimiter);
+app.use('/api/auth/resend', authLimiter);
+app.use('/api/auth/resend-code', authLimiter);
+app.use('/api/auth/customer/resend', authLimiter);
+app.use('/api/auth/forgot-password', authLimiter);
+app.use('/api/auth/customer/forgot-password', authLimiter);
+app.use('/api/auth/reset-password', authLimiter);
+app.use('/api/auth/customer/reset-password', authLimiter);
 
-// 3. Strict Order / Payment Limiter: Max 20 checkout/KHQR requests per 15 mins (Stops fake/spam orders)
+// 3. Strict Payment KHQR Generation Limiter: Max 20 KHQR generate requests per 15 mins
 const orderCreationLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 20,
@@ -193,11 +224,10 @@ const orderCreationLimiter = rateLimit({
   legacyHeaders: false,
   message: {
     success: false,
-    message: 'Order creation rate exceeded. Please wait a moment.'
+    message: 'Payment request rate exceeded. Please wait a moment.'
   }
 });
-app.use('/api/orders/checkout', orderCreationLimiter);
-app.use('/api/payments/khqr/generate', orderCreationLimiter);
+app.use('/api/payments/bakong/generate', orderCreationLimiter);
 
 // Mount Routes
 app.use('/api/dishes', dishRoutes);
@@ -211,9 +241,14 @@ app.use('/api/categories', categoryRoutes);
 // Global Error Handler
 app.use((err, req, res, next) => {
   console.error('[API Error]', err.stack);
-  res.status(err.statusCode || 500).json({
+  const statusCode = err.statusCode || 500;
+  const safeMessage =
+    process.env.NODE_ENV === 'production' && statusCode >= 500
+      ? 'Internal Server Error'
+      : err.message || 'Internal Server Error';
+  res.status(statusCode).json({
     success: false,
-    message: err.message || 'Internal Server Error'
+    message: safeMessage
   });
 });
 

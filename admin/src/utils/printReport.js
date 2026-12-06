@@ -6,6 +6,22 @@
  * STRICTLY VERTICAL (PORTRAIT A4) ORIENTATION.
  */
 
+// SECURITY: Escape HTML entities to prevent Stored XSS when printing customer-supplied data
+const escapeHtml = (val) =>
+  String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+// SECURITY: Prevent Excel Formula Injection (=, +, -, @) + HTML injection in .xls exports
+const escapeExcelCell = (val) => {
+  const s = String(val ?? '');
+  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+  return escapeHtml(safe);
+};
+
 export const printOrdersReport = ({
   orders = [],
   filterMeta = {},
@@ -23,7 +39,7 @@ export const printOrdersReport = ({
     minute: '2-digit'
   });
 
-  const adminName = adminUser?.name || adminUser?.username || (isKm ? 'អ្នកគ្រប់គ្រង' : 'Administrator');
+  const adminName = escapeHtml(adminUser?.name || adminUser?.username || (isKm ? 'អ្នកគ្រប់គ្រង' : 'Administrator'));
 
   // Summary Metrics
   const totalCount = orders.length;
@@ -89,12 +105,12 @@ export const printOrdersReport = ({
     activeFilters.push(`${isKm ? 'កាលបរិច្ឆេទ' : 'Date'}: ${filterMeta.date}`);
   }
   if (filterMeta.search) {
-    activeFilters.push(`${isKm ? 'ពាក្យស្វែងរក' : 'Search'}: "${filterMeta.search}"`);
+    activeFilters.push(`${isKm ? 'ពាក្យស្វែងរក' : 'Search'}: "${escapeHtml(filterMeta.search)}"`);
   }
   const filterDesc = activeFilters.length > 0 ? activeFilters.join(' • ') : (isKm ? 'ទិន្នន័យទាំងអស់ (All Records)' : 'All Records');
 
   const rowsHtml = orders.map((order, idx) => {
-    const orderId = order.id || order.order_id || String(order._id || '').slice(-6).toUpperCase();
+    const orderId = escapeHtml(order.id || order.order_id || String(order._id || '').slice(-6).toUpperCase());
     const dateObj = new Date(order.created_at || order.createdAt || Date.now());
     const dateFormatted = dateObj.toLocaleDateString(isKm ? 'km-KH' : 'en-US', {
       month: 'numeric',
@@ -106,12 +122,12 @@ export const printOrdersReport = ({
       minute: '2-digit'
     });
 
-    const custName = order.customer?.name || order.customer_name || (isKm ? 'អតិថិជនទូទៅ' : 'Guest Customer');
-    const custPhone = order.customer?.phone || order.customer_phone || '-';
+    const custName = escapeHtml(order.customer?.name || order.customer_name || (isKm ? 'អតិថិជនទូទៅ' : 'Guest Customer'));
+    const custPhone = escapeHtml(order.customer?.phone || order.customer_phone || '-');
 
     const itemsSummary = (order.items || []).map((it) => {
-      const name = isKm ? (it.name_km || it.name || it.title) : (it.name_en || it.name || it.title);
-      return `<div style="font-size: 10.5px; line-height: 1.3;">• ${name} <strong style="color: #881337;">×${it.quantity || 1}</strong></div>`;
+      const name = escapeHtml(isKm ? (it.name_km || it.name || it.title) : (it.name_en || it.name || it.title));
+      return `<div style="font-size: 10.5px; line-height: 1.3;">• ${name} <strong style="color: #881337;">×${Number(it.quantity) || 1}</strong></div>`;
     }).join('');
 
     const statusBadge = getStatusBadge(order.status || order.order_status);
@@ -468,7 +484,7 @@ export const exportOrdersReportToExcel = ({
     minute: '2-digit'
   });
 
-  const adminName = adminUser?.name || adminUser?.username || (isKm ? 'អ្នកគ្រប់គ្រង' : 'Administrator');
+  const adminName = escapeHtml(adminUser?.name || adminUser?.username || (isKm ? 'អ្នកគ្រប់គ្រង' : 'Administrator'));
 
   // Summary Metrics
   const totalCount = orders.length;
@@ -516,7 +532,7 @@ export const exportOrdersReportToExcel = ({
   };
 
   const rowsExcelHtml = orders.map((order, idx) => {
-    const orderId = order.id || order.order_id || String(order._id || '').slice(-6).toUpperCase();
+    const orderId = escapeExcelCell(order.id || order.order_id || String(order._id || '').slice(-6).toUpperCase());
     const dateObj = new Date(order.created_at || order.createdAt || Date.now());
     const dateFormatted = dateObj.toLocaleDateString(isKm ? 'km-KH' : 'en-US', {
       year: 'numeric',
@@ -528,13 +544,13 @@ export const exportOrdersReportToExcel = ({
       minute: '2-digit'
     });
 
-    const custName = order.customer?.name || order.customerName || order.customer_name || (isKm ? 'អតិថិជនទូទៅ' : 'Guest');
-    const custPhone = order.customer?.phone || order.phone || order.customer_phone || '-';
+    const custName = escapeExcelCell(order.customer?.name || order.customerName || order.customer_name || (isKm ? 'អតិថិជនទូទៅ' : 'Guest'));
+    const custPhone = escapeExcelCell(order.customer?.phone || order.phone || order.customer_phone || '-');
 
-    const itemsSummary = (order.items || []).map((it) => {
+    const itemsSummary = escapeExcelCell((order.items || []).map((it) => {
       const name = isKm ? (it.name_km || it.name || it.title) : (it.name_en || it.name || it.title);
-      return `${name} (x${it.quantity || 1})`;
-    }).join(', ');
+      return `${name} (x${Number(it.quantity) || 1})`;
+    }).join(', '));
 
     const statusText = getStatusText(order.status || order.order_status);
     const statusBg = getStatusBg(order.status || order.order_status);
@@ -950,15 +966,15 @@ export const printSingleInvoice = ({
         <div class="meta-grid">
           <div class="meta-row">
             <span class="meta-label">${isKm ? 'អតិថិជន:' : 'Customer:'}</span>
-            <span class="meta-val">${order.customerName || 'N/A'}</span>
+            <span class="meta-val">${escapeHtml(order.customerName || 'N/A')}</span>
           </div>
           <div class="meta-row">
             <span class="meta-label">${isKm ? 'អ្នកលក់/បេឡា:' : 'Admin Sale:'}</span>
-            <span class="meta-val"><span class="admin-sale-badge">${adminSaleName}</span></span>
+            <span class="meta-val"><span class="admin-sale-badge">${escapeHtml(adminSaleName)}</span></span>
           </div>
           <div class="meta-row">
             <span class="meta-label">${isKm ? 'លេខទូរស័ព្ទ:' : 'Phone:'}</span>
-            <span class="meta-val">${order.phone || 'N/A'}</span>
+            <span class="meta-val">${escapeHtml(order.phone || 'N/A')}</span>
           </div>
           <div class="meta-row">
             <span class="meta-label">${isKm ? 'វិធីទូទាត់:' : 'Payment:'}</span>
@@ -966,7 +982,7 @@ export const printSingleInvoice = ({
           </div>
           <div class="meta-row" style="grid-column: span 2;">
             <span class="meta-label">${isKm ? 'អាសយដ្ឋានដឹកជញ្ជូន:' : 'Delivery Address:'}</span>
-            <span class="meta-val">${order.address || 'Central Kitchen Pickup'}</span>
+            <span class="meta-val">${escapeHtml(order.address || 'Central Kitchen Pickup')}</span>
           </div>
         </div>
 
@@ -985,10 +1001,10 @@ export const printSingleInvoice = ({
             ${items.map((it, idx) => `
               <tr>
                 <td style="text-align: center;">${idx + 1}</td>
-                <td style="font-weight: 600;">${it.name || it.name_km || it.name_en || 'Food Item'}</td>
-                <td style="text-align: center;">${it.quantity || 1}</td>
+                <td style="font-weight: 600;">${escapeHtml(it.name || it.name_km || it.name_en || 'Food Item')}</td>
+                <td style="text-align: center;">${Number(it.quantity) || 1}</td>
                 <td style="text-align: right;">$${Number(it.price || 0).toFixed(2)}</td>
-                <td style="text-align: right; font-weight: 700;">$${(Number(it.price || 0) * (it.quantity || 1)).toFixed(2)}</td>
+                <td style="text-align: right; font-weight: 700;">$${(Number(it.price || 0) * (Number(it.quantity) || 1)).toFixed(2)}</td>
               </tr>
             `).join('')}
           </tbody>

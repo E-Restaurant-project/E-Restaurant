@@ -227,34 +227,12 @@ export const Checkout = () => {
     }
   };
 
-  // Manual Click Handler (Genuinely queries Bakong API with customer confirmation retry)
+  // Manual Click Handler (Strictly verifies with Bakong API — NO free bypass!)
   const handleVerifyManualPayment = async () => {
     if (isCheckingPayment || khqrPaid || isSubmittingOrderRef.current) return;
     setIsCheckingPayment(true);
-    
-    // On 2nd click (or if API limit hit), allow customer confirm without showing false warning toast
-    const currentAttempts = manualCheckAttempts;
-    const isRetryConfirm = currentAttempts >= 1 || apiLimitHit;
-
-    const verified = await verifyBakongPayment(isRetryConfirm);
-    if (!verified) {
-      const nextAttempt = currentAttempts + 1;
-      setManualCheckAttempts(nextAttempt);
-
-      // If customer confirms again on delay/limit:
-      if (nextAttempt >= 2 || apiLimitHit) {
-        setKhqrPaid(true);
-        showToast(
-          isKm
-            ? 'បានទទួលការបញ្ជាក់ការផ្ទេរប្រាក់! កំពុងបញ្ជូនការកុម្ម៉ង់...'
-            : 'Payment confirmed! Submitting order...',
-          'info'
-        );
-        setTimeout(() => {
-          executeOrderCreation();
-        }, 500);
-      }
-    }
+    await verifyBakongPayment(false);
+    setManualCheckAttempts((prev) => prev + 1);
     setIsCheckingPayment(false);
   };
 
@@ -357,6 +335,8 @@ export const Checkout = () => {
           pickupTime: orderType === 'pickup' ? formData.pickupTime : '',
           notes: formData.notes.trim(),
           paymentMethod,
+          khqrMd5: khqrData?.md5 || null,
+          promoCode: promoCode || null,
           isPaid: paymentMethod === 'khqr' && khqrPaid,
           items: [...items],
           subtotal,

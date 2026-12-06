@@ -7,7 +7,7 @@ import {
   updateOrderStatus,
   getMyOrders
 } from '../controllers/orderController.js';
-import { protect, protectAdmin } from '../middleware/authMiddleware.js';
+import { protect, protectAdmin, resolveUser } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
 
@@ -25,12 +25,12 @@ const orderLimiter = rateLimit({
 
 router.route('/')
   .get(protectAdmin, getOrders)
-  .post(orderLimiter, createOrder);
+  .post(orderLimiter, resolveUser, createOrder);
 
 router.get('/my-orders', protect, getMyOrders);
 
 router.route('/:orderId')
-  .get(getOrderById);
+  .get(resolveUser, getOrderById);
 
 router.route('/:orderId/status')
   .patch(protectAdmin, updateOrderStatus);

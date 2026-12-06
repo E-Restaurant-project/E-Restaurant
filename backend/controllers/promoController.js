@@ -28,8 +28,7 @@ export const validatePromo = async (req, res) => {
     }
 
     if (promo.active === false) {
-      promo.active = true;
-      await promo.save();
+      return res.status(400).json({ success: false, message: 'This promo code is currently inactive or expired' });
     }
 
     res.json({ success: true, discount: promo.discount, code: promo.code });

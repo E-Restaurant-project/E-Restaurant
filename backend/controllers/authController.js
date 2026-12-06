@@ -5,15 +5,16 @@ import QRCode from 'qrcode';
 import { User } from '../models/User.js';
 import { Order } from '../models/Order.js';
 import { sendVerificationEmail, sendAdmin2FAEmail, sendPasswordResetEmail } from '../config/mailer.js';
+import { getJwtSecret } from '../middleware/authMiddleware.js';
 
 const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET || 'phum_yeung_khmer_secret_key_jwt_2026', {
+  return jwt.sign({ id }, getJwtSecret(), {
     expiresIn: '30d'
   });
 };
 
 const generate6DigitCode = () => {
-  return Math.floor(100000 + Math.random() * 900000).toString();
+  return crypto.randomInt(100000, 1000000).toString();
 };
 
 // ==========================================
@@ -104,6 +105,14 @@ export const verifyAdmin2FA = async (req, res) => {
       return res.status(401).json({ success: false, message: 'Admin account not found' });
     }
 
+    // SECURITY: Require an active 2FA challenge initiated by Step 1 (password login)
+    if (!admin.twoFactorCode || !admin.twoFactorExpires || new Date() > admin.twoFactorExpires) {
+      return res.status(401).json({
+        success: false,
+        message: '2FA session expired or not initiated. Please sign in with your password first.'
+      });
+    }
+
     let isValid = false;
     let authMethod = '';
 
@@ -133,7 +142,7 @@ export const verifyAdmin2FA = async (req, res) => {
       }
     }
 
-    console.log(`[Admin 2FA] Verification attempt for ${cleanEmail} with code [${cleanCode}]: ${isValid ? 'PASSED via ' + authMethod : 'FAILED'}`);
+    console.log(`[Admin 2FA] Verification attempt for ${cleanEmail}: ${isValid ? 'PASSED via ' + authMethod : 'FAILED'}`);
 
     if (!isValid) {
       return res.status(400).json({
@@ -180,6 +189,14 @@ export const resendAdmin2FA = async (req, res) => {
 
     if (!admin) {
       return res.status(404).json({ success: false, message: 'Admin account not found' });
+    }
+
+    // SECURITY: Only allow resending 2FA if Step 1 password login already initiated a challenge
+    if (!admin.twoFactorCode || !admin.twoFactorExpires || new Date() > admin.twoFactorExpires) {
+      return res.status(401).json({
+        success: false,
+        message: 'No active 2FA login session. Please sign in with your password first.'
+      });
     }
 
     const code = generate6DigitCode();
@@ -363,25 +380,22 @@ export const verifyCode = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Account not found' });
     }
 
+    // SECURITY: Strictly block non-customer accounts from customer OTP verification
+    if (user.role !== 'customer') {
+      return res.status(403).json({ success: false, message: 'Access denied for this account type' });
+    }
+
+    // SECURITY: Never issue a JWT token without verifying the code!
     if (user.isVerified) {
-      const token = generateToken(user._id);
-      return res.json({
+      return res.status(200).json({
         success: true,
-        message: 'Account is already verified',
-        data: {
-          id: user._id,
-          name: user.name,
-          email: user.email,
-          phone: user.phone,
-          address: user.address,
-          role: user.role,
-          token
-        }
+        alreadyVerified: true,
+        message: 'Account is already verified. Please sign in with your password.'
       });
     }
 
     // Verify code matching and expiration
-    if (user.verificationCode !== cleanCode) {
+    if (!user.verificationCode || user.verificationCode !== cleanCode) {
       return res.status(400).json({ success: false, message: 'Invalid verification code' });
     }
 
@@ -428,8 +442,12 @@ export const resendCode = async (req, res) => {
     const cleanEmail = email.trim().toLowerCase();
     const user = await User.findOne({ email: cleanEmail });
 
-    if (!user) {
+    if (!user || user.role !== 'customer') {
       return res.status(404).json({ success: false, message: 'Account not found' });
+    }
+
+    if (user.isVerified) {
+      return res.status(400).json({ success: false, message: 'Account is already verified. Please sign in.' });
     }
 
     const code = generate6DigitCode();
@@ -486,6 +504,14 @@ export const customerLogin = async (req, res) => {
 
     if (!user || !(await user.comparePassword(password))) {
       return res.status(401).json({ success: false, message: 'Invalid phone/email or password' });
+    }
+
+    // SECURITY: Strictly prevent admin/staff accounts from bypassing Admin 2FA via customer login
+    if (user.role !== 'customer') {
+      return res.status(403).json({
+        success: false,
+        message: 'Please sign in through the official Admin Portal.'
+      });
     }
 
     if (!user.isVerified) {
@@ -547,8 +573,26 @@ export const updateProfile = async (req, res) => {
     if (name) user.name = name.trim();
     if (phone !== undefined) user.phone = phone.trim();
     if (address !== undefined) user.address = address.trim();
-    if (avatar !== undefined) user.avatar = avatar;
-    if (twoFactorEnabled !== undefined) user.twoFactorEnabled = !!twoFactorEnabled;
+    if (avatar !== undefined) {
+      const av = String(avatar).trim();
+      if (av === '' || /^(https?:\/\/|\/|data:image\/(png|jpeg|jpg|webp|gif);base64,)/i.test(av)) {
+        if (av.length <= 150000) {
+          user.avatar = av;
+        }
+      } else {
+        return res.status(400).json({ success: false, message: 'Invalid avatar URL format' });
+      }
+    }
+    if (twoFactorEnabled !== undefined && Boolean(twoFactorEnabled) !== Boolean(user.twoFactorEnabled)) {
+      if (!currentPassword) {
+        return res.status(400).json({ success: false, message: 'Current password is required to change 2FA settings' });
+      }
+      const isMatchFor2FA = await user.comparePassword(currentPassword);
+      if (!isMatchFor2FA) {
+        return res.status(400).json({ success: false, message: 'Incorrect current password' });
+      }
+      user.twoFactorEnabled = !!twoFactorEnabled;
+    }
 
     if (newPassword) {
       if (!currentPassword) {
@@ -677,10 +721,11 @@ export const forgotPassword = async (req, res) => {
     const cleanEmail = email.trim().toLowerCase();
     const user = await User.findOne({ email: cleanEmail });
 
-    if (!user) {
+    // SECURITY: Block password reset on admin/staff accounts through public customer endpoint
+    if (!user || user.role !== 'customer') {
       return res.status(404).json({
         success: false,
-        message: 'No account found with this email address'
+        message: 'No customer account found with this email address'
       });
     }
 
@@ -729,7 +774,7 @@ export const resetPassword = async (req, res) => {
     const cleanCode = code.trim();
 
     const user = await User.findOne({ email: cleanEmail });
-    if (!user) {
+    if (!user || user.role !== 'customer') {
       return res.status(404).json({ success: false, message: 'Account not found' });
     }
 
@@ -787,9 +832,14 @@ export const googleAuth = async (req, res) => {
     } else if (credential) {
       // Verify token using Google's official tokeninfo API
       try {
-        const verifyRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${credential}`);
+        const verifyRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
         if (verifyRes.ok) {
-          payload = await verifyRes.json();
+          const tokenPayload = await verifyRes.json();
+          // Verify audience matches our Google Client ID if configured
+          const expectedClientId = process.env.GOOGLE_CLIENT_ID || process.env.VITE_GOOGLE_CLIENT_ID;
+          if (!expectedClientId || tokenPayload.aud === expectedClientId) {
+            payload = tokenPayload;
+          }
         }
       } catch (e) {
         console.warn('[Google Auth Tokeninfo Fetch Error]', e.message);
@@ -807,6 +857,14 @@ export const googleAuth = async (req, res) => {
 
     // Check if user exists in database
     let user = await User.findOne({ email: cleanEmail });
+
+    // SECURITY: Never allow customer Google OAuth to bypass Admin 2FA
+    if (user && user.role !== 'customer') {
+      return res.status(403).json({
+        success: false,
+        message: 'Administrator accounts must sign in via the Admin Portal.'
+      });
+    }
 
     const reqPhone = req.body.phone ? normalizePhone(req.body.phone) : '';
     const reqAddress = req.body.address ? String(req.body.address).trim() : '';
