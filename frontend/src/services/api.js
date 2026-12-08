@@ -30,7 +30,8 @@ const request = async (endpoint, options = {}) => {
 
   try {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 6000); // 6s timeout
+    const timeoutMs = options.timeoutMs || 20000; // 20s timeout (safe for Gmail SMTP & cloud cold-starts)
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
     const response = await fetch(url, {
       ...options,
@@ -46,7 +47,7 @@ const request = async (endpoint, options = {}) => {
         ...data,
         success: false,
         status: response.status,
-        error: data.message || `Request failed with status ${response.status}`,
+        error: data.message || 'Unable to complete your request. Please try again.',
       };
     }
     return {
@@ -60,7 +61,15 @@ const request = async (endpoint, options = {}) => {
       message: data.message || data.responseMessage
     };
   } catch (err) {
-    return { success: false, error: err.message, isOffline: true };
+    const isTimeout = err?.name === 'AbortError' || String(err?.message || '').toLowerCase().includes('abort');
+    return {
+      success: false,
+      error: isTimeout
+        ? 'The request took too long. Please try again.'
+        : 'Unable to connect right now. Please check your internet connection and try again.',
+      isTimeout,
+      isOffline: !isTimeout
+    };
   }
 };
 

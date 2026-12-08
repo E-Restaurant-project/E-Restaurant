@@ -109,7 +109,7 @@ export const Auth = () => {
             callback: async (tokenResponse) => {
               if (tokenResponse?.error) {
                 setGoogleLoading(false);
-                setError(tokenResponse.error_description || 'Google sign-in was canceled');
+                setError(isKm ? 'ការភ្ជាប់គណនី Google ត្រូវបានបោះបង់។ សូមព្យាយាមម្តងទៀត!' : 'Google sign-in was canceled. Please try again.');
                 return;
               }
               if (tokenResponse?.access_token) {
@@ -148,12 +148,12 @@ export const Auth = () => {
                     if (res.success) {
                       navigate(from, { replace: true });
                     } else {
-                      setError(res.error || 'Google login failed');
+                      setError(localizeAuthError(res.error, 'មិនអាចចូលតាម Google បានទេ សូមព្យាយាមម្តងទៀត!', 'Could not sign in with Google. Please try again.'));
                     }
                   }
                 } catch (err) {
                   setGoogleLoading(false);
-                  setError(err.message || 'Error processing Google profile');
+                  setError(isKm ? 'មិនអាចភ្ជាប់ព័ត៌មាន Google បានទេ សូមព្យាយាមម្តងទៀត!' : 'Could not load your Google account. Please try again.');
                 }
               }
             }
@@ -191,7 +191,7 @@ export const Auth = () => {
     if (tokenClientRef.current) {
       tokenClientRef.current.requestAccessToken({ prompt: 'select_account' });
     } else {
-      setError('Google Sign-In is initializing. Please try again in a few seconds.');
+      setError(isKm ? 'ប្រព័ន្ធ Google កំពុងរៀបចំ សូមរង់ចាំបន្តិចរួចចុចម្តងទៀត!' : 'Google Sign-In is getting ready. Please try again in a moment.');
     }
   };
 
@@ -233,6 +233,66 @@ export const Auth = () => {
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
+  // Translate raw backend error strings into polite, user-friendly Khmer/English messages
+  const localizeAuthError = (rawMsg, fallbackKm, fallbackEn) => {
+    const msg = String(rawMsg || '').trim();
+    const low = msg.toLowerCase();
+    if (!msg) return isKm ? fallbackKm : fallbackEn;
+
+    if (low.includes('phone') && low.includes('already')) {
+      return isKm
+        ? 'លេខទូរស័ព្ទនេះមានគណនីរួចហើយ។ សូមចូលគណនី ឬប្រើលេខទូរស័ព្ទផ្សេងទៀត!'
+        : 'This phone number is already registered. Please sign in or use another number.';
+    }
+    if (low.includes('already registered') || low.includes('already exists')) {
+      return isKm
+        ? 'អ៊ីមែលនេះមានគណនីរួចហើយ។ សូមចូលគណនី ឬប្រើអ៊ីមែលផ្សេងទៀត!'
+        : 'This email is already registered. Please sign in or use another email.';
+    }
+    if (low.includes('cambodian phone')) {
+      return isKm
+        ? 'សូមបញ្ចូលលេខទូរស័ព្ទកម្ពុជាឱ្យបានត្រឹមត្រូវ (ឧទាហរណ៍៖ 012 345 678)។'
+        : 'Please enter a valid Cambodian phone number (e.g. 012 345 678).';
+    }
+    if (low.includes('invalid phone/email') || low.includes('invalid email or password') || low.includes('invalid credentials')) {
+      return isKm
+        ? 'អ៊ីមែល/លេខទូរស័ព្ទ ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ។ សូមពិនិត្យម្តងទៀត!'
+        : 'Incorrect email/phone or password. Please try again.';
+    }
+    if (low.includes('expired')) {
+      return isKm
+        ? 'លេខកូដ OTP នេះបានផុតកំណត់ហើយ។ សូមចុច «ផ្ញើកូដម្តងទៀត» ដើម្បីទទួលកូដថ្មី!'
+        : 'This verification code has expired. Please tap "Resend code" for a new one.';
+    }
+    if (low.includes('invalid verification code') || low.includes('invalid reset code') || low.includes('invalid code')) {
+      return isKm
+        ? 'លេខកូដ OTP ៦ ខ្ទង់មិនត្រឹមត្រូវទេ។ សូមពិនិត្យក្នុង Gmail របស់អ្នកម្តងទៀត!'
+        : 'The 6-digit OTP code is incorrect. Please check your Gmail and try again.';
+    }
+    if (low.includes('please wait') || low.includes('too many')) {
+      const secMatch = msg.match(/(\d+)\s*s/i);
+      return isKm
+        ? (secMatch ? `សូមរង់ចាំ ${secMatch[1]} វិនាទី មុននឹងផ្ញើកូដ OTP ម្តងទៀត!` : 'សូមរង់ចាំបន្តិច មុននឹងព្យាយាមម្តងទៀត!')
+        : (secMatch ? `Please wait ${secMatch[1]}s before requesting another code.` : 'Please wait a moment before trying again.');
+    }
+    if (low.includes('not found')) {
+      return isKm
+        ? 'រកមិនឃើញគណនីនេះទេ។ សូមពិនិត្យអ៊ីមែលរបស់អ្នក ឬចុះឈ្មោះគណនីថ្មី!'
+        : 'Account not found. Please check your email or sign up for a new account.';
+    }
+    if (low.includes('admin portal')) {
+      return isKm
+        ? 'គណនីនេះសម្រាប់អ្នកគ្រប់គ្រង សូមចូលតាមទំព័រ Admin Portal។'
+        : 'This is a staff/admin account. Please sign in via the Admin Portal.';
+    }
+    if (low.includes('failed to fetch') || low.includes('abort') || low.includes('network') || low.includes('took too long') || low.includes('timed out') || low.includes('unable to connect')) {
+      return isKm
+        ? 'ការតភ្ជាប់យឺត ឬដាច់អ៊ីនធឺណិត។ សូមពិនិត្យអ៊ីនធឺណិតរបស់អ្នក រួចព្យាយាមម្តងទៀត!'
+        : 'Connection is slow or unavailable. Please check your internet and try again.';
+    }
+    return isKm ? fallbackKm : (fallbackEn || 'Something went wrong. Please try again.');
+  };
+
   // Auto redirect if already logged in
   useEffect(() => {
     if (isCustomerLoggedIn) {
@@ -268,7 +328,7 @@ export const Auth = () => {
             : 'Your email is not verified yet. Please enter the 6-digit code sent to your inbox.'
         );
       } else {
-        setError(res.error || (isKm ? 'លេខទូរស័ព្ទ/អ៊ីមែល ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ' : 'Invalid phone/email or password'));
+        setError(localizeAuthError(res.error, 'លេខទូរស័ព្ទ/អ៊ីមែល ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ', 'Invalid phone/email or password'));
       }
     }
   };
@@ -329,7 +389,7 @@ export const Auth = () => {
         }, 500);
       }
     } else {
-      setError(res.error || res.message || (isKm ? 'មិនអាចចុះឈ្មោះបានទេ' : 'Registration failed'));
+      setError(localizeAuthError(res.error || res.message, 'មិនអាចចុះឈ្មោះបានទេ សូមពិនិត្យព័ត៌មានរបស់អ្នកម្តងទៀត', 'Registration failed'));
     }
   };
 
@@ -369,7 +429,7 @@ export const Auth = () => {
         navigate(from, { replace: true });
       }, 500);
     } else {
-      setError(res.error || (isKm ? 'មិនអាចចុះឈ្មោះបានទេ' : 'Failed to complete registration'));
+      setError(localizeAuthError(res.error, 'មិនអាចបញ្ចប់ការចុះឈ្មោះបានទេ សូមព្យាយាមម្តងទៀត!', 'Could not complete registration. Please try again.'));
     }
   };
 
@@ -428,7 +488,7 @@ export const Auth = () => {
         navigate(from, { replace: true });
       }, 1000);
     } else {
-      setError(res.error || (isKm ? 'លេខកូដមិនត្រឹមត្រូវ ឬផុតកំណត់' : 'Invalid or expired verification code'));
+      setError(localizeAuthError(res.error, 'លេខកូដមិនត្រឹមត្រូវ ឬផុតកំណត់', 'Invalid or expired verification code'));
     }
   };
 
@@ -451,7 +511,7 @@ export const Auth = () => {
       if (res.retryAfterSeconds) {
         setResendCooldown(Number(res.retryAfterSeconds));
       }
-      setError(res.error || (isKm ? 'មិនអាចផ្ញើកូដម្តងទៀតបានទេ' : 'Failed to resend code'));
+      setError(localizeAuthError(res.error, 'មិនអាចផ្ញើកូដម្តងទៀតបានទេ', 'Failed to resend code'));
     }
   };
 
@@ -471,7 +531,7 @@ export const Auth = () => {
       setSuccessMsg(isKm ? 'លេខកូដប្តូរពាក្យសម្ងាត់ត្រូវបានផ្ញើទៅ Gmail របស់អ្នក!' : 'Reset code sent to your Gmail!');
       setMode('reset');
     } else {
-      setError(res.error || (isKm ? 'មិនអាចផ្ញើលេខកូដបានទេ' : 'Failed to send reset code'));
+      setError(localizeAuthError(res.error, 'មិនអាចផ្ញើលេខកូដបានទេ', 'Failed to send reset code'));
     }
   };
 
@@ -505,7 +565,7 @@ export const Auth = () => {
         setLoginData({ email: forgotEmail, password: '' });
       }, 1500);
     } else {
-      setError(res.error || (isKm ? 'ការប្តូរពាក្យសម្ងាត់មិនជោគជ័យ' : 'Failed to reset password'));
+      setError(localizeAuthError(res.error, 'ការប្តូរពាក្យសម្ងាត់មិនជោគជ័យ', 'Failed to reset password'));
     }
   };
 
@@ -1191,13 +1251,13 @@ export const Auth = () => {
                       color: '#92400e',
                       borderRadius: '10px',
                       padding: '8px 12px',
-                      fontSize: '0.8rem',
+                      fontSize: '0.82rem',
                       textAlign: 'center',
                       marginBottom: '12px',
                       fontWeight: 600
                     }}
                   >
-                    {isKm ? `កូដសាកល្បង (Dev Mode — SMTP មិនទាន់ភ្ជាប់): ` : `Dev Mode OTP (SMTP not configured): `}
+                    {isKm ? 'លេខកូដផ្ទៀងផ្ទាត់បណ្តោះអាសន្នរបស់អ្នក៖ ' : 'Your temporary verification code: '}
                     <span style={{ fontFamily: 'monospace', fontSize: '0.95rem', fontWeight: 800, letterSpacing: '2px' }}>{devOtpHint}</span>
                   </div>
                 )}
