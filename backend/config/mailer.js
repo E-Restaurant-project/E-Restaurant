@@ -14,7 +14,9 @@ dotenv.config();
 const getSmtpCredentials = () => {
   const emailUser = (process.env.EMAIL_USER || process.env.SMTP_USER || '').trim();
   const emailPass = (process.env.EMAIL_PASS || process.env.SMTP_PASS || '').trim().replace(/\s+/g, '');
-  return { emailUser, emailPass };
+  const brevoApiKey = (process.env.BREVO_API_KEY || '').trim();
+  const senderEmail = (process.env.BREVO_SENDER_EMAIL || emailUser || 'r59012695@gmail.com').trim();
+  return { emailUser, emailPass, brevoApiKey, senderEmail };
 };
 
 /**
@@ -29,7 +31,7 @@ const escapeHtml = (str) =>
     .replace(/'/g, '&#39;');
 
 /**
- * Creates and returns an authenticated Nodemailer transporter for Gmail
+ * Creates and returns an authenticated Nodemailer transporter for Gmail (with 6s fast-fail timeouts)
  */
 const getTransporter = () => {
   const { emailUser, emailPass } = getSmtpCredentials();
@@ -43,6 +45,9 @@ const getTransporter = () => {
     host: 'smtp.gmail.com',
     port: 465,
     secure: true,
+    connectionTimeout: 6000,
+    greetingTimeout: 6000,
+    socketTimeout: 8000,
     auth: {
       user: emailUser,
       pass: emailPass
@@ -51,40 +56,91 @@ const getTransporter = () => {
 };
 
 /**
- * Sends a REAL 6-digit OTP verification code to customer's Gmail
+ * Unified Dual-Engine Email Delivery:
+ * 1. Primary on Cloud (Render): Brevo HTTPS Transactional API (Port 443 — never blocked, <1s)
+ * 2. Fallback / Local Dev: Gmail SMTP via Nodemailer (with 6s timeout)
  */
-export const sendVerificationEmail = async (toEmail, code, name = 'Valued Customer') => {
-  const { emailUser, emailPass } = getSmtpCredentials();
-  const safeName = escapeHtml(name || 'Valued Customer');
-  const safeCode = escapeHtml(code);
+const deliverEmail = async ({ to, toName, fromName, subject, html, text }) => {
+  const { emailUser, emailPass, brevoApiKey, senderEmail } = getSmtpCredentials();
 
-  console.log(`\n======================================================`);
-  console.log(`📧 [Real Gmail OTP Dispatch System]`);
-  console.log(`👤 Recipient: ${name} <${toEmail}>`);
-  console.log(`🔑 Verification Code: [ ${code} ]`);
-  console.log(`⏱️ Expiry: 10 minutes`);
-  console.log(`======================================================\n`);
+  // Engine 1: Brevo HTTPS API (Port 443)
+  if (brevoApiKey) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 8000);
+      const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: {
+          accept: 'application/json',
+          'api-key': brevoApiKey,
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({
+          sender: { name: fromName, email: senderEmail },
+          to: [{ email: to, name: toName || to }],
+          subject,
+          htmlContent: html,
+          ...(text ? { textContent: text } : {})
+        }),
+        signal: controller.signal
+      });
+      clearTimeout(timeoutId);
 
+      const data = await response.json().catch(() => ({}));
+      if (response.ok) {
+        console.log(`✅ [Brevo HTTPS API] Delivered to ${to} | Message ID: ${data.messageId || 'ok'}`);
+        return { ok: true, messageId: data.messageId || 'brevo-ok', via: 'brevo' };
+      }
+      console.warn(`⚠️ [Brevo HTTPS API Error ${response.status}]:`, data.message || JSON.stringify(data));
+    } catch (err) {
+      console.warn(`⚠️ [Brevo HTTPS API Exception]: ${err.message}`);
+    }
+  }
+
+  // Engine 2: Gmail SMTP Fallback (Localhost / Non-blocked environments)
   if (!emailUser || !emailPass) {
-    console.warn(`⚠️ [Email Service Warning] EMAIL_USER or EMAIL_PASS not configured in backend/.env.`);
-    console.warn(`👉 To send real emails directly to ${toEmail}, please add your Gmail and App Password in backend/.env:`);
-    console.warn(`   EMAIL_USER=your_email@gmail.com`);
-    console.warn(`   EMAIL_PASS=your_16_char_app_password\n`);
     return {
-      success: false,
-      realEmailSent: false,
-      code,
-      error: 'Gmail SMTP credentials (EMAIL_USER / EMAIL_PASS) not set in backend/.env'
+      ok: false,
+      error: brevoApiKey
+        ? 'Brevo API delivery failed and Gmail SMTP is not configured.'
+        : 'Neither BREVO_API_KEY nor Gmail SMTP (EMAIL_USER / EMAIL_PASS) is configured.'
     };
   }
 
   try {
     const transporter = getTransporter();
-    if (!transporter) {
-      throw new Error('Could not initialize Gmail SMTP transporter');
-    }
+    if (!transporter) throw new Error('Could not initialize Gmail SMTP transporter');
 
-    const htmlContent = `
+    const info = await transporter.sendMail({
+      from: `"${fromName}" <${emailUser}>`,
+      to,
+      subject,
+      ...(text ? { text } : {}),
+      html
+    });
+    console.log(`✅ [Gmail SMTP] Delivered to ${to} | Message ID: ${info.messageId}`);
+    return { ok: true, messageId: info.messageId, via: 'smtp' };
+  } catch (err) {
+    console.error(`❌ [Gmail SMTP Failed]: ${err.message}`);
+    return { ok: false, error: err.message };
+  }
+};
+
+/**
+ * Sends a REAL 6-digit OTP verification code to customer's Gmail
+ */
+export const sendVerificationEmail = async (toEmail, code, name = 'Valued Customer') => {
+  const safeName = escapeHtml(name || 'Valued Customer');
+  const safeCode = escapeHtml(code);
+
+  console.log(`\n======================================================`);
+  console.log(`📧 [Real Email OTP Dispatch System]`);
+  console.log(`👤 Recipient: ${name} <${toEmail}>`);
+  console.log(`🔑 Verification Code: [ ${code} ]`);
+  console.log(`⏱️ Expiry: 10 minutes`);
+  console.log(`======================================================\n`);
+
+  const htmlContent = `
       <!DOCTYPE html>
       <html>
       <head>
@@ -144,37 +200,28 @@ export const sendVerificationEmail = async (toEmail, code, name = 'Valued Custom
 
     const textContent = `សួស្តី ${name},\n\nលេខកូដផ្ទៀងផ្ទាត់គណនីរបស់អ្នកគឺ៖ ${code}\n(កូដនេះមានសុពលភាពរយៈពេល ១០ នាទី)\n\nសូមអរគុណ,\nភោជនីយដ្ឋាន ភូមិយើង (Phum Yeung Restaurant)`;
 
-    const info = await transporter.sendMail({
-      from: `"ភោជនីយដ្ឋាន ភូមិយើង" <${emailUser}>`,
+    const result = await deliverEmail({
       to: toEmail,
+      toName: name,
+      fromName: 'ភោជនីយដ្ឋាន ភូមិយើង',
       subject: `[${code}] កូដផ្ទៀងផ្ទាត់គណនី Gmail របស់អ្នក | Phum Yeung Restaurant`,
       text: textContent,
       html: htmlContent
     });
 
-    console.log(`✅ [Real Email Sent] Message delivered to ${toEmail} | Message ID: ${info.messageId}`);
     return {
-      success: true,
-      realEmailSent: true,
+      success: result.ok,
+      realEmailSent: result.ok,
       code,
-      messageId: info.messageId
+      ...(result.messageId ? { messageId: result.messageId } : {}),
+      ...(result.error ? { error: result.error } : {})
     };
-  } catch (error) {
-    console.error(`❌ [Real Email Dispatch Failed]: ${error.message}`);
-    return {
-      success: false,
-      realEmailSent: false,
-      code,
-      error: error.message
-    };
-  }
 };
 
 /**
  * Sends Admin 2FA Security Email
  */
 export const sendAdmin2FAEmail = async (toEmail, code, name = 'Administrator') => {
-  const { emailUser, emailPass } = getSmtpCredentials();
   const safeName = escapeHtml(name || 'Administrator');
   const safeCode = escapeHtml(code);
 
@@ -185,15 +232,7 @@ export const sendAdmin2FAEmail = async (toEmail, code, name = 'Administrator') =
   console.log(`⏱️ Expires in: 5 minutes`);
   console.log(`======================================================\n`);
 
-  if (!emailUser || !emailPass) {
-    return { success: false, realEmailSent: false, code };
-  }
-
-  try {
-    const transporter = getTransporter();
-    if (!transporter) throw new Error('No transporter');
-
-    const htmlContent = `
+  const htmlContent = `
       <div style="font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; border: 2px solid #800020; border-radius: 12px; background: #ffffff;">
         <h2 style="color: #800020; margin-top: 0;">🛡️ Phum Yeung Admin 2FA Code</h2>
         <p>Hello <strong>${safeName}</strong>,</p>
@@ -207,25 +246,26 @@ export const sendAdmin2FAEmail = async (toEmail, code, name = 'Administrator') =
       </div>
     `;
 
-    await transporter.sendMail({
-      from: `"Phum Yeung Security" <${emailUser}>`,
-      to: toEmail,
-      subject: `[${code}] Admin 2FA Security Code | Phum Yeung Restaurant`,
-      html: htmlContent
-    });
+  const result = await deliverEmail({
+    to: toEmail,
+    toName: name,
+    fromName: 'Phum Yeung Security',
+    subject: `[${code}] Admin 2FA Security Code | Phum Yeung Restaurant`,
+    html: htmlContent
+  });
 
-    return { success: true, realEmailSent: true, code };
-  } catch (error) {
-    console.error(`Admin 2FA Email Error: ${error.message}`);
-    return { success: false, realEmailSent: false, code, error: error.message };
-  }
+  return {
+    success: result.ok,
+    realEmailSent: result.ok,
+    code,
+    ...(result.error ? { error: result.error } : {})
+  };
 };
 
 /**
  * Sends a Password Reset OTP code to customer or admin Gmail
  */
 export const sendPasswordResetEmail = async (toEmail, code, name = 'Customer') => {
-  const { emailUser, emailPass } = getSmtpCredentials();
   const safeName = escapeHtml(name || 'Customer');
   const safeCode = escapeHtml(code);
 
@@ -236,21 +276,7 @@ export const sendPasswordResetEmail = async (toEmail, code, name = 'Customer') =
   console.log('⏱️ Expiry: 10 minutes');
   console.log('======================================================\n');
 
-  if (!emailUser || !emailPass) {
-    console.warn('⚠️ [Password Reset Warning] EMAIL_USER or EMAIL_PASS not set in backend/.env.');
-    return {
-      success: false,
-      realEmailSent: false,
-      code,
-      error: 'Gmail SMTP credentials not set in backend/.env'
-    };
-  }
-
-  try {
-    const transporter = getTransporter();
-    if (!transporter) throw new Error('No transporter');
-
-    const htmlContent = `
+  const htmlContent = `
       <!DOCTYPE html>
       <html>
       <head>
@@ -304,17 +330,18 @@ export const sendPasswordResetEmail = async (toEmail, code, name = 'Customer') =
       </html>
     `;
 
-    await transporter.sendMail({
-      from: `"ភោជនីយដ្ឋាន ភូមិយើង" <${emailUser}>`,
+    const result = await deliverEmail({
       to: toEmail,
+      toName: name,
+      fromName: 'ភោជនីយដ្ឋាន ភូមិយើង',
       subject: `[${code}] កូដប្តូរពាក្យសម្ងាត់គណនី - ភោជនីយដ្ឋាន ភូមិយើង (Password Reset Code)`,
       html: htmlContent
     });
 
-    console.log(`✅ [Real Gmail] Password reset email sent successfully to ${toEmail}`);
-    return { success: true, realEmailSent: true, code };
-  } catch (error) {
-    console.error(`❌ [Password Reset Email Error]: ${error.message}`);
-    return { success: false, realEmailSent: false, code, error: error.message };
-  }
+    return {
+      success: result.ok,
+      realEmailSent: result.ok,
+      code,
+      ...(result.error ? { error: result.error } : {})
+    };
 };
