@@ -26,7 +26,10 @@ import {
   Truck,
   HelpCircle,
   Compass,
-  Flame
+  Flame,
+  Monitor,
+  Smartphone,
+  Tablet
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -62,6 +65,11 @@ export const Account = () => {
   const [orderSearch, setOrderSearch] = useState('');
   const [orderStatusFilter, setOrderStatusFilter] = useState('all');
 
+  // Active Devices / Sessions (Gmail-style Your Devices)
+  const [sessions, setSessions] = useState([]);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+  const [revokingSessionId, setRevokingSessionId] = useState('');
+
   useEffect(() => {
     if (!isCustomerLoggedIn) {
       navigate('/auth', { replace: true });
@@ -77,6 +85,53 @@ export const Account = () => {
       });
     }
   }, [customerUser]);
+
+  const fetchSessions = async () => {
+    setSessionsLoading(true);
+    try {
+      const res = await apiService.getCustomerSessions();
+      if (res.success && Array.isArray(res.data)) {
+        setSessions(res.data);
+      }
+    } catch (_) {}
+    setSessionsLoading(false);
+  };
+
+  useEffect(() => {
+    if (customerUser && activeTab === 'security') {
+      fetchSessions();
+    }
+  }, [customerUser, activeTab]);
+
+  const handleRevokeSession = async (sessionId, isCurrent = false) => {
+    setRevokingSessionId(sessionId);
+    try {
+      const res = await apiService.revokeCustomerSession(sessionId);
+      if (isCurrent) {
+        handleLogout();
+        return;
+      }
+      if (res.success) {
+        if (sessionId === 'others') {
+          setSessions((prev) => prev.filter((s) => s.isCurrent));
+        } else {
+          setSessions((prev) => prev.filter((s) => s.sessionId !== sessionId));
+        }
+      }
+    } catch (_) {}
+    setRevokingSessionId('');
+  };
+
+  const formatSessionTime = (iso) => {
+    if (!iso) return isKm ? 'កំពុងសកម្ម' : 'Active now';
+    const diffMs = Date.now() - new Date(iso).getTime();
+    const mins = Math.floor(diffMs / 60000);
+    if (mins < 2) return isKm ? 'សកម្មឥឡូវនេះ' : 'Active now';
+    if (mins < 60) return isKm ? `${mins} នាទីមុន` : `${mins}m ago`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return isKm ? `${hours} ម៉ោងមុន` : `${hours}h ago`;
+    return new Date(iso).toLocaleDateString(isKm ? 'km-KH' : 'en-US', { month: 'short', day: 'numeric' });
+  };
 
   // Load orders
   useEffect(() => {
@@ -979,52 +1034,219 @@ export const Account = () => {
                     </span>
                   </div>
 
-                  {/* Security Item 2: Session & Logout */}
+                  {/* Security Item 2: Gmail-Style Active Devices / Sessions */}
                   <div
                     style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: 'var(--space-lg)',
                       border: '1px solid var(--color-border)',
                       borderRadius: 'var(--radius-lg)',
-                      backgroundColor: '#ffffff'
+                      backgroundColor: '#ffffff',
+                      overflow: 'hidden'
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                      <div
-                        style={{
-                          width: '40px',
-                          height: '40px',
-                          borderRadius: '50%',
-                          backgroundColor: 'var(--color-primary-subtle)',
-                          color: 'var(--color-primary)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center'
-                        }}
-                      >
-                        <LogOut size={20} />
-                      </div>
-                      <div>
+                    {/* Header Bar */}
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        gap: '10px',
+                        padding: 'var(--space-md) var(--space-lg)',
+                        borderBottom: '1px solid var(--color-border)',
+                        backgroundColor: '#fafafa'
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <Monitor size={18} color="var(--color-primary)" />
                         <strong style={{ fontSize: '0.95rem', color: 'var(--color-text-main)' }}>
-                          {isKm ? 'សម័យប្រជុំគណនី (Active Session)' : 'Active Login Session'}
+                          {isKm ? 'ឧបករណ៍ដែលបានចូលប្រើគណនី' : 'Your Signed-In Devices'}
                         </strong>
-                        <div style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>
-                          {isKm ? 'កំពុងដំណើរការលើកម្មវិធីរុករកនេះ' : 'Currently signed in on this device'}
-                        </div>
+                        <span
+                          style={{
+                            fontSize: '0.74rem',
+                            fontWeight: 700,
+                            backgroundColor: 'var(--color-primary-subtle)',
+                            color: 'var(--color-primary)',
+                            padding: '2px 9px',
+                            borderRadius: 'var(--radius-full)'
+                          }}
+                        >
+                          {sessions.length || 1} {isKm ? 'ឧបករណ៍' : (sessions.length === 1 ? 'session' : 'sessions')}
+                        </span>
                       </div>
+
+                      {sessions.length > 1 && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={revokingSessionId === 'others'}
+                          onClick={() => handleRevokeSession('others', false)}
+                          icon={<LogOut size={13} />}
+                          style={{ color: 'var(--color-danger)', borderColor: 'rgba(198, 40, 40, 0.3)', fontSize: '0.78rem' }}
+                        >
+                          {isKm ? 'ចាកចេញពីឧបករណ៍ផ្សេងទាំងអស់' : 'Sign out all other devices'}
+                        </Button>
+                      )}
                     </div>
 
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={handleLogout}
-                      icon={<LogOut size={14} />}
-                      style={{ color: 'var(--color-danger)', borderColor: 'rgba(198, 40, 40, 0.3)' }}
-                    >
-                      {isKm ? 'ចាកចេញពីគណនី' : 'Sign Out'}
-                    </Button>
+                    {/* Device Rows */}
+                    {sessionsLoading && sessions.length === 0 ? (
+                      <div style={{ padding: 'var(--space-lg)', fontSize: '0.86rem', color: 'var(--color-text-muted)', textAlign: 'center' }}>
+                        {isKm ? 'កំពុងពិនិត្យឧបករណ៍ដែលបានចូលប្រើ...' : 'Loading active devices...'}
+                      </div>
+                    ) : sessions.length === 0 ? (
+                      /* Clean fallback for legacy tokens without sid yet */
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '12px',
+                          padding: 'var(--space-md) var(--space-lg)'
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                          <div
+                            style={{
+                              width: '40px',
+                              height: '40px',
+                              borderRadius: '10px',
+                              backgroundColor: '#f1f5f9',
+                              color: '#334155',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0
+                            }}
+                          >
+                            {/Mobi|Android|iPhone/i.test(navigator?.userAgent || '') ? <Smartphone size={20} /> : <Monitor size={20} />}
+                          </div>
+                          <div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                              <strong style={{ fontSize: '0.92rem', color: 'var(--color-text-main)' }}>
+                                {/iPhone/i.test(navigator?.userAgent || '')
+                                  ? 'iPhone (iOS)'
+                                  : /Android/i.test(navigator?.userAgent || '')
+                                    ? 'Android Mobile'
+                                    : /Mac/i.test(navigator?.userAgent || '')
+                                      ? 'macOS'
+                                      : 'Windows PC'}
+                              </strong>
+                              <span
+                                style={{
+                                  fontSize: '0.7rem',
+                                  fontWeight: 700,
+                                  backgroundColor: '#dcfce7',
+                                  color: '#15803d',
+                                  padding: '2px 8px',
+                                  borderRadius: 'var(--radius-full)'
+                                }}
+                              >
+                                ✓ {isKm ? 'ឧបករណ៍នេះ' : 'This device'}
+                              </span>
+                            </div>
+                            <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', marginTop: '2px' }}>
+                              {isKm ? 'សកម្មឥឡូវនេះ' : 'Active now'}
+                            </div>
+                          </div>
+                        </div>
+
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={handleLogout}
+                          icon={<LogOut size={14} />}
+                          style={{ color: 'var(--color-danger)', borderColor: 'rgba(198, 40, 40, 0.3)' }}
+                        >
+                          {isKm ? 'ចាកចេញ' : 'Sign out'}
+                        </Button>
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column' }}>
+                        {sessions.map((sess, idx) => {
+                          const IconComp =
+                            sess.deviceType === 'mobile'
+                              ? Smartphone
+                              : sess.deviceType === 'tablet'
+                                ? Tablet
+                                : Monitor;
+                          return (
+                            <div
+                              key={sess.sessionId}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: '12px',
+                                padding: 'var(--space-md) var(--space-lg)',
+                                borderTop: idx > 0 ? '1px solid var(--color-border)' : 'none',
+                                backgroundColor: sess.isCurrent ? 'rgba(22, 163, 74, 0.025)' : '#ffffff'
+                              }}
+                            >
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
+                                <div
+                                  style={{
+                                    width: '40px',
+                                    height: '40px',
+                                    borderRadius: '10px',
+                                    backgroundColor: sess.isCurrent ? '#dcfce7' : '#f1f5f9',
+                                    color: sess.isCurrent ? '#15803d' : '#475569',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    flexShrink: 0
+                                  }}
+                                >
+                                  <IconComp size={20} />
+                                </div>
+                                <div style={{ minWidth: 0 }}>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                    <strong style={{ fontSize: '0.92rem', color: 'var(--color-text-main)' }}>
+                                      {sess.deviceLabel}
+                                    </strong>
+                                    {sess.isCurrent && (
+                                      <span
+                                        style={{
+                                          fontSize: '0.7rem',
+                                          fontWeight: 700,
+                                          backgroundColor: '#dcfce7',
+                                          color: '#15803d',
+                                          padding: '2px 8px',
+                                          borderRadius: 'var(--radius-full)'
+                                        }}
+                                      >
+                                        ✓ {isKm ? 'ឧបករណ៍នេះ' : 'This device'}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', marginTop: '2px' }}>
+                                    {sess.ip ? `IP: ${sess.ip} • ` : ''}
+                                    {formatSessionTime(sess.lastActiveAt)}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={revokingSessionId === sess.sessionId}
+                                onClick={() => handleRevokeSession(sess.sessionId, sess.isCurrent)}
+                                icon={<LogOut size={13} />}
+                                style={{
+                                  color: 'var(--color-danger)',
+                                  borderColor: 'rgba(198, 40, 40, 0.3)',
+                                  flexShrink: 0
+                                }}
+                              >
+                                {revokingSessionId === sess.sessionId
+                                  ? '...'
+                                  : (isKm ? 'ចាកចេញ' : 'Sign out')}
+                              </Button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

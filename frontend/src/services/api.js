@@ -43,6 +43,12 @@ const request = async (endpoint, options = {}) => {
     const data = await response.json();
 
     if (!response.ok) {
+      if (response.status === 401 && data?.sessionRevoked && typeof window !== 'undefined') {
+        localStorage.removeItem('phum_yeung_customer_auth');
+        if (!window.location.pathname.includes('/auth')) {
+          window.location.href = '/auth';
+        }
+      }
       return {
         ...data,
         success: false,
@@ -109,6 +115,10 @@ export const apiService = {
     request('/auth/customer/login', { method: 'POST', body: JSON.stringify({ identifier, email: identifier, password }) }),
   updateCustomerProfile: async (profileData) =>
     request('/auth/profile', { method: 'PUT', body: JSON.stringify(profileData) }),
+  getCustomerSessions: async () =>
+    request('/auth/customer/sessions'),
+  revokeCustomerSession: async (sessionId) =>
+    request(`/auth/customer/sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' }),
 
   // Bakong KHQR Payment
   generateBakongKHQR: async (paymentData) =>

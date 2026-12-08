@@ -34,7 +34,20 @@ const userSchema = new mongoose.Schema(
         at: Date
       }
     ],
-    securityLockedUntil: { type: Date, default: null }
+    securityLockedUntil: { type: Date, default: null },
+    // Customer Multi-Device Sessions (Gmail-style Your Devices)
+    customerSessions: [
+      {
+        sessionId: { type: String, required: true },
+        deviceLabel: { type: String, default: 'Web Browser' },
+        deviceType: { type: String, enum: ['desktop', 'mobile', 'tablet'], default: 'desktop' },
+        browser: { type: String, default: '' },
+        os: { type: String, default: '' },
+        ip: { type: String, default: '' },
+        createdAt: { type: Date, default: Date.now },
+        lastActiveAt: { type: Date, default: Date.now }
+      }
+    ]
   },
   { timestamps: true }
 );
