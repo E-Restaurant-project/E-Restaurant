@@ -121,7 +121,6 @@ export const Account = () => {
 
   // KPI Metrics Calculation
   const totalOrders = orders.length;
-  const validOrdersCount = orders.filter((o) => o.status !== 'cancelled').length;
   const activeOrders = orders.filter((o) =>
     ['pending', 'preparing', 'delivering'].includes(o.status?.toLowerCase())
   );
@@ -130,46 +129,8 @@ export const Account = () => {
     .reduce((sum, o) => sum + (Number(o.total) || 0), 0);
   const dualTotalSpent = formatDualCurrency(totalSpentUsd);
 
-  // Dynamic Membership Tier based on real non-cancelled spending & order count
-  const memberTier = useMemo(() => {
-    if (totalSpentUsd >= 150 || validOrdersCount >= 15) {
-      return {
-        label_km: 'សមាជិកភូមិយើង VIP',
-        label_en: 'VIP Gold Member',
-        short_km: 'VIP ភូមិយើង',
-        short_en: 'VIP Gold',
-        badgeBg: '#fef3c7',
-        badgeColor: '#92400e',
-        badgeBorder: 'rgba(217, 119, 6, 0.35)',
-        statBg: '#dcfce7',
-        statColor: '#16a34a'
-      };
-    }
-    if (totalSpentUsd >= 50 || validOrdersCount >= 5) {
-      return {
-        label_km: 'សមាជិកប្រាក់ (Silver)',
-        label_en: 'Silver Member',
-        short_km: 'សមាជិកប្រាក់',
-        short_en: 'Silver Tier',
-        badgeBg: '#eff6ff',
-        badgeColor: '#1d4ed8',
-        badgeBorder: 'rgba(59, 130, 246, 0.3)',
-        statBg: '#eff6ff',
-        statColor: '#1d4ed8'
-      };
-    }
-    return {
-      label_km: 'សមាជិកធម្មតា',
-      label_en: 'Standard Member',
-      short_km: 'សមាជិកធម្មតា',
-      short_en: 'Standard',
-      badgeBg: '#f1f5f9',
-      badgeColor: '#475569',
-      badgeBorder: '#e2e8f0',
-      statBg: '#f1f5f9',
-      statColor: '#475569'
-    };
-  }, [totalSpentUsd, validOrdersCount]);
+  // VIP Member status: strictly unlocked when total valid spending reaches $5+
+  const isVipMember = totalSpentUsd >= 5;
 
   // Update Profile Submission
   const handleUpdateProfile = async (e) => {
@@ -378,6 +339,24 @@ export const Account = () => {
                     <ShieldCheck size={13} /> {isKm ? 'ផ្ទៀងផ្ទាត់រួច' : 'Verified'}
                   </span>
                 )}
+                {isVipMember && (
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      backgroundColor: 'var(--color-secondary-subtle)',
+                      color: 'var(--color-secondary-dark)',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      padding: '3px 8px',
+                      borderRadius: 'var(--radius-full)',
+                      border: '1px solid rgba(197, 155, 39, 0.3)'
+                    }}
+                  >
+                    <Award size={13} /> {isKm ? 'សមាជិកភូមិយើង VIP' : 'VIP Member'}
+                  </span>
+                )}
               </h1>
 
               <div className="account-hero__meta">
@@ -466,19 +445,6 @@ export const Account = () => {
               <div className="stat-label">{isKm ? 'ចំណាយសរុប' : 'Total Spent'}</div>
               <div className="stat-value" style={{ color: 'var(--color-primary)' }}>
                 {isKm ? dualTotalSpent.khr : dualTotalSpent.usd}
-              </div>
-            </div>
-          </div>
-
-          {/* Stat 4: Member Status */}
-          <div className="account-stat-card">
-            <div className="account-stat-icon" style={{ backgroundColor: memberTier.statBg, color: memberTier.statColor }}>
-              <Award size={22} />
-            </div>
-            <div className="account-stat-info">
-              <div className="stat-label">{isKm ? 'កម្រិតសមាជិក' : 'Membership'}</div>
-              <div className="stat-value" style={{ color: memberTier.statColor, fontSize: '1.02rem' }}>
-                {isKm ? memberTier.short_km : memberTier.short_en}
               </div>
             </div>
           </div>
