@@ -485,18 +485,6 @@ export const Account = () => {
 
               <button
                 type="button"
-                className={`account-nav-btn ${activeTab === 'address' ? 'account-nav-btn--active' : ''}`}
-                onClick={() => setActiveTab('address')}
-              >
-                <div className="account-nav-btn__left">
-                  <MapPin size={18} />
-                  <span>{isKm ? 'អាសយដ្ឋានដឹកជញ្ជូន' : 'Delivery Address'}</span>
-                </div>
-                <ChevronRight size={16} opacity={0.6} />
-              </button>
-
-              <button
-                type="button"
                 className={`account-nav-btn ${activeTab === 'security' ? 'account-nav-btn--active' : ''}`}
                 onClick={() => setActiveTab('security')}
               >
@@ -919,99 +907,7 @@ export const Account = () => {
             )}
 
             {/* =====================================================================
-                TAB 3: Saved Delivery Address
-               ===================================================================== */}
-            {activeTab === 'address' && (
-              <div>
-                <div className="account-header-box">
-                  <h2>
-                    <MapPin size={20} color="var(--color-primary)" />
-                    <span>{isKm ? 'អាសយដ្ឋានដឹកជញ្ជូន' : 'Saved Delivery Address'}</span>
-                  </h2>
-                  <p>
-                    {isKm
-                      ? 'អាសយដ្ឋានដឹកជញ្ជូនដែលបានកំណត់ទុក សម្រាប់ការកុម្ម៉ង់មុខម្ហូបបានលឿនរហ័ស។'
-                      : 'Primary delivery address used to deliver hot and fresh meals directly to you.'}
-                  </p>
-                </div>
-
-                <div
-                  style={{
-                    backgroundColor: 'var(--color-bg-subtle)',
-                    border: '1px solid var(--color-border)',
-                    borderRadius: 'var(--radius-lg)',
-                    padding: 'var(--space-xl)',
-                    marginBottom: 'var(--space-lg)'
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '16px' }}>
-                    <div
-                      style={{
-                        width: '48px',
-                        height: '48px',
-                        borderRadius: 'var(--radius-md)',
-                        backgroundColor: 'var(--color-primary-subtle)',
-                        color: 'var(--color-primary)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0
-                      }}
-                    >
-                      <MapPin size={24} />
-                    </div>
-
-                    <div style={{ flexGrow: 1 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-                        <strong style={{ fontSize: '1.05rem', color: 'var(--color-text-main)' }}>
-                          {isKm ? 'ទីតាំងដឹកជញ្ជូនចម្បង' : 'Primary Delivery Location'}
-                        </strong>
-                        <span
-                          style={{
-                            fontSize: '0.72rem',
-                            backgroundColor: '#dcfce7',
-                            color: '#15803d',
-                            fontWeight: 700,
-                            padding: '2px 8px',
-                            borderRadius: 'var(--radius-full)'
-                          }}
-                        >
-                          {isKm ? 'បានកំណត់' : 'Active'}
-                        </span>
-                      </div>
-
-                      <p style={{ fontSize: '0.94rem', color: 'var(--color-text-main)', lineHeight: 1.6, marginBottom: '10px' }}>
-                        {profileForm.address || (
-                          <em style={{ color: 'var(--color-text-light)' }}>
-                            {isKm
-                              ? 'មិនទាន់បានបញ្ចូលអាសយដ្ឋាននៅឡើយទេ សូមចុចប៊ូតុងខាងក្រោមដើម្បីកំណត់។'
-                              : 'No address saved yet. Please set your address for quicker checkout.'}
-                          </em>
-                        )}
-                      </p>
-
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                          <Compass size={14} color="var(--color-secondary)" />
-                          <span>{isKm ? 'សេវាកម្មដឹកជញ្ជូនភ្នំពេញ (៣០-៤៥ នាទី)' : 'Phnom Penh Delivery Coverage (30-45 mins)'}</span>
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <Button
-                  variant="outline"
-                  onClick={() => setActiveTab('profile')}
-                  icon={<User size={15} />}
-                >
-                  {isKm ? 'កែប្រែអាសយដ្ឋានក្នុងព័ត៌មានគណនី' : 'Edit in Profile Settings'}
-                </Button>
-              </div>
-            )}
-
-            {/* =====================================================================
-                TAB 4: Account Security
+                TAB 3: Account Security
                ===================================================================== */}
             {activeTab === 'security' && (
               <div>
