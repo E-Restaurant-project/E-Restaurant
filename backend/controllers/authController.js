@@ -7,6 +7,7 @@ import { Order } from '../models/Order.js';
 import { sendVerificationEmail, sendAdmin2FAEmail, sendPasswordResetEmail } from '../config/mailer.js';
 import { getJwtSecret } from '../middleware/authMiddleware.js';
 import { logSecurityEvent, getClientIp, isLocalIp } from '../utils/securityLogger.js';
+import { pushCustomerNotification } from './notificationController.js';
 
 const generateToken = (id, sid = null) => {
   const payload = sid ? { id, sid } : { id };
@@ -71,6 +72,10 @@ const issueCustomerSession = async (user, req) => {
   const now = new Date();
 
   const existing = Array.isArray(user.customerSessions) ? user.customerSessions : [];
+  const isNewDevice = !existing.some(
+    (s) => s.deviceLabel === info.deviceLabel && s.ip === info.ip
+  );
+
   user.customerSessions = [
     ...existing,
     {
@@ -86,6 +91,19 @@ const issueCustomerSession = async (user, req) => {
   ].slice(-10);
 
   await user.save();
+
+  if (isNewDevice) {
+    pushCustomerNotification({
+      customerId: user._id,
+      type: 'security',
+      title_km: 'មានការចូលគណនីពីឧបករណ៍ថ្មី',
+      title_en: 'New Device Sign-In Detected',
+      message_km: `គណនីរបស់អ្នកទើបចូលប្រើពី ${info.deviceLabel}`,
+      message_en: `Your account was signed in from ${info.deviceLabel}`,
+      link: '/account?tab=security'
+    });
+  }
+
   return generateToken(user._id, sessionId);
 };
 

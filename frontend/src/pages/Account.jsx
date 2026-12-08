@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import {
   User,
   Package,
@@ -43,10 +43,26 @@ export const Account = () => {
   const { customerUser, isCustomerLoggedIn, customerUpdateProfile, customerLogout, loading } = useAuth();
   const { addToCart } = useCart();
   const navigate = useNavigate();
+  const location = useLocation();
   const isKm = language === 'km';
 
-  // Navigation tab: 'profile' | 'orders' | 'address' | 'security'
-  const [activeTab, setActiveTab] = useState('profile');
+  // Navigation tab: 'profile' | 'orders' | 'security' (supports ?tab=security deep links from notifications)
+  const [activeTab, setActiveTab] = useState(() => {
+    try {
+      const tabParam = new URLSearchParams(window?.location?.search || '').get('tab');
+      if (['profile', 'orders', 'security'].includes(tabParam)) return tabParam;
+    } catch (_) {}
+    return 'profile';
+  });
+
+  useEffect(() => {
+    try {
+      const tabParam = new URLSearchParams(location.search).get('tab');
+      if (['profile', 'orders', 'security'].includes(tabParam)) {
+        setActiveTab(tabParam);
+      }
+    } catch (_) {}
+  }, [location.search]);
 
   // Profile Form state
   const [profileForm, setProfileForm] = useState({

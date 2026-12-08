@@ -120,6 +120,14 @@ export const apiService = {
   revokeCustomerSession: async (sessionId) =>
     request(`/auth/customer/sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' }),
 
+  // Customer Notifications
+  getNotifications: async () =>
+    request('/notifications'),
+  markNotificationRead: async (id) =>
+    request(`/notifications/${encodeURIComponent(id)}/read`, { method: 'PUT' }),
+  markAllNotificationsRead: async () =>
+    request('/notifications/read-all', { method: 'PUT' }),
+
   // Bakong KHQR Payment
   generateBakongKHQR: async (paymentData) =>
     request('/payments/bakong/generate', { method: 'POST', body: JSON.stringify(paymentData) }),
