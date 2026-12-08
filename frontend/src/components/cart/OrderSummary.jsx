@@ -4,10 +4,13 @@ import { Tag } from 'lucide-react';
 import { useLanguage } from '../../hooks/useLanguage';
 import { useCart } from '../../hooks/useCart';
 import { useToast } from '../../hooks/useToast';
+import { useRestaurant } from '../../context/RestaurantContext';
 import { Button } from '../common/Button';
 
 export const OrderSummary = ({ showCheckoutBtn = true }) => {
   const { t, formatCurrency, formatDualCurrency } = useLanguage();
+  const { storeSettings } = useRestaurant();
+  const isPromoVisible = storeSettings?.announcement?.active !== false && storeSettings?.promoAvailable === true;
   const {
     subtotal,
     deliveryFee,
@@ -16,6 +19,7 @@ export const OrderSummary = ({ showCheckoutBtn = true }) => {
     total,
     promoCode,
     applyPromo,
+    removePromo,
     items
   } = useCart();
   const { showToast } = useToast();
@@ -69,28 +73,37 @@ export const OrderSummary = ({ showCheckoutBtn = true }) => {
         </div>
       )}
 
-      {/* Promo code form */}
-      <form onSubmit={handleApplyPromo} style={{ marginTop: 'var(--space-md)', marginBottom: 'var(--space-md)' }}>
-        <div style={{ display: 'flex', gap: '6px' }}>
-          <input
-            type="text"
-            className="form-input"
-            placeholder={t('cart.promo_placeholder')}
-            value={inputCode}
-            onChange={(e) => setInputCode(e.target.value)}
-            style={{ padding: '0.5rem 0.75rem', fontSize: '0.85rem' }}
-          />
-          <Button variant="secondary" size="sm" type="submit">
-            <Tag size={14} />
-            <span>{t('cart.apply_promo')}</span>
-          </Button>
-        </div>
-        {promoCode && (
-          <div style={{ fontSize: '0.8rem', color: 'var(--color-accent)', marginTop: '4px' }}>
-            ✓ {promoCode} active
+      {/* Promo code form (hidden automatically when Admin closes banner or all promo codes are inactive) */}
+      {isPromoVisible && (
+        <form onSubmit={handleApplyPromo} style={{ marginTop: 'var(--space-md)', marginBottom: 'var(--space-md)' }}>
+          <div style={{ display: 'flex', gap: '6px' }}>
+            <input
+              type="text"
+              className="form-input"
+              placeholder={t('cart.promo_placeholder')}
+              value={inputCode}
+              onChange={(e) => setInputCode(e.target.value.toUpperCase())}
+              style={{ padding: '0.5rem 0.75rem', fontSize: '0.85rem' }}
+            />
+            <Button variant="secondary" size="sm" type="submit">
+              <Tag size={14} />
+              <span>{t('cart.apply_promo')}</span>
+            </Button>
           </div>
-        )}
-      </form>
+          {promoCode && (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.8rem', color: 'var(--color-accent)', marginTop: '6px' }}>
+              <span>✓ {promoCode} (-{discountPercent}%)</span>
+              <button
+                type="button"
+                onClick={removePromo}
+                style={{ background: 'none', border: 'none', color: '#dc2626', fontWeight: 600, cursor: 'pointer', fontSize: '0.76rem' }}
+              >
+                {t('cart.remove') || '×'}
+              </button>
+            </div>
+          )}
+        </form>
+      )}
 
       {/* Grand Total */}
       <div className="order-summary__total">

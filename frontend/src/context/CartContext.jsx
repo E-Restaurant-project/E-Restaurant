@@ -7,7 +7,7 @@ import { isNonSpicyCategory } from '../data/menu';
 const CartContext = createContext(null);
 
 export const CartProvider = ({ children }) => {
-  const { validatePromoCode, storeSettings } = useRestaurant();
+  const { storeSettings } = useRestaurant();
 
   const [items, setItems] = useState(() => {
     try {
@@ -96,26 +96,39 @@ export const CartProvider = ({ children }) => {
     setDiscountPercent(0);
   };
 
+  // Auto-clear applied promo immediately if Admin closes promo banner or disables all promos
+  useEffect(() => {
+    if (storeSettings?.announcement?.active === false || storeSettings?.promoAvailable === false) {
+      setPromoCode('');
+      setDiscountPercent(0);
+    }
+  }, [storeSettings?.announcement?.active, storeSettings?.promoAvailable]);
+
   const applyPromo = async (code) => {
+    if (storeSettings?.announcement?.active === false || storeSettings?.promoAvailable === false) {
+      return { success: false, error: 'Promotions are currently closed' };
+    }
     if (!code || !code.trim()) {
       return { success: false, error: 'Please enter a promo code' };
     }
     const clean = code.trim().toUpperCase();
-    let res = validatePromoCode(clean);
-    if (!res?.valid) {
-      try {
-        const serverRes = await apiService.validatePromo(clean);
-        if (serverRes?.success && serverRes?.discount) {
-          res = { valid: true, discount: Number(serverRes.discount), code: serverRes.code || clean };
+    try {
+      // Strictly validate against server DB (never trust hardcoded client-side promo lists)
+      const serverRes = await apiService.validatePromo(clean);
+      if (serverRes?.success && Number(serverRes?.discount) > 0) {
+        const minSpend = Number(serverRes.minSpend || 0);
+        const currentSub = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+        if (minSpend > 0 && currentSub < minSpend) {
+          return { success: false, error: `Minimum order of $${minSpend.toFixed(2)} required` };
         }
-      } catch (_) {}
+        setPromoCode(serverRes.code || clean);
+        setDiscountPercent(Number(serverRes.discount));
+        return { success: true, discount: Number(serverRes.discount), code: serverRes.code || clean };
+      }
+      return { success: false, error: serverRes?.error || 'Invalid or inactive promo code' };
+    } catch (_) {
+      return { success: false, error: 'Unable to validate promo code right now' };
     }
-    if (res?.valid) {
-      setPromoCode(res.code);
-      setDiscountPercent(Number(res.discount));
-      return { success: true, discount: Number(res.discount), code: res.code };
-    }
-    return { success: false, error: res?.error || 'Invalid promo code' };
   };
 
   // Calculations based on dynamic store settings

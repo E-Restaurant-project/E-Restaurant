@@ -1,28 +1,52 @@
 import mongoose from 'mongoose';
 import { Promo } from '../models/Promo.js';
+import { PromoCode } from '../models/PromoCode.js';
+import { Setting } from '../models/Setting.js';
 
-// @desc    Get all promos
+// @desc    Get all promos (Admin)
 // @route   GET /api/promos
 export const getPromos = async (req, res) => {
   try {
     const promos = await Promo.find().sort({ createdAt: -1 });
-    const normalized = promos.map((p) => {
-      const obj = p.toObject();
-      return { ...obj, active: true };
-    });
+    const normalized = promos.map((p) => p.toObject());
     res.json({ success: true, count: normalized.length, data: normalized });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
 };
 
-// @desc    Validate a promo code
+// @desc    Validate a promo code (Strictly enforces global banner toggle & active status)
 // @route   GET /api/promos/validate/:code
 export const validatePromo = async (req, res) => {
   try {
-    const cleanCode = req.params.code.trim().toUpperCase();
-    let promo = await Promo.findOne({ code: cleanCode });
+    const setting = await Setting.findOne();
+    if (setting?.announcement?.active === false) {
+      return res.status(403).json({
+        success: false,
+        message: 'Promotions are currently closed'
+      });
+    }
 
+    const cleanCode = String(req.params.code || '').trim().toUpperCase();
+    if (!cleanCode) {
+      return res.status(400).json({ success: false, message: 'Promo code is required' });
+    }
+
+    const promoDoc = await PromoCode.findOne({ code: cleanCode });
+    if (promoDoc) {
+      if (promoDoc.is_active === false) {
+        return res.status(400).json({ success: false, message: 'This promo code is currently inactive or expired' });
+      }
+      return res.json({
+        success: true,
+        discount: Number(promoDoc.discount_value) || 0,
+        discountType: promoDoc.discount_type || 'percentage',
+        minSpend: Number(promoDoc.min_spend) || 0,
+        code: promoDoc.code
+      });
+    }
+
+    const promo = await Promo.findOne({ code: cleanCode });
     if (!promo) {
       return res.status(404).json({ success: false, message: 'Invalid promo code' });
     }
