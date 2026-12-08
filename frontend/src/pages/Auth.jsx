@@ -77,6 +77,7 @@ export const Auth = () => {
   const [showRegisterPassword, setShowRegisterPassword] = useState(false);
   const [registerData, setRegisterData] = useState({
     name: '',
+    email: '',
     phone: '',
     address: '',
     password: ''
@@ -198,7 +199,26 @@ export const Auth = () => {
   const [verifyEmail, setVerifyEmail] = useState('');
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
   const [resending, setResending] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [devOtpHint, setDevOtpHint] = useState('');
   const otpInputsRef = useRef([]);
+
+  // 30-second resend cooldown timer
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
+
+  // Auto-focus first OTP box when entering verify mode
+  useEffect(() => {
+    if (mode === 'verify') {
+      const t = setTimeout(() => otpInputsRef.current[0]?.focus(), 120);
+      return () => clearTimeout(t);
+    }
+  }, [mode]);
 
   // Forgot Password state
   const [forgotEmail, setForgotEmail] = useState('');
@@ -235,27 +255,43 @@ export const Auth = () => {
     if (res.success) {
       navigate(from, { replace: true });
     } else {
-      if (res.error && res.error.toLowerCase().includes('not verified')) {
-        setVerifyEmail(loginData.email);
+      if (res.requireVerification || (res.error && res.error.toLowerCase().includes('not verified'))) {
+        setVerifyEmail(res.email || loginData.email.trim());
+        setOtp(['', '', '', '', '', '']);
+        setResendCooldown(30);
+        setDevOtpHint(res.devCode || '');
         setMode('verify');
-        setError(res.error);
+        setError('');
+        setSuccessMsg(
+          isKm
+            ? 'គណនីរបស់អ្នកមិនទាន់បានផ្ទៀងផ្ទាត់ទេ។ យើងបានផ្ញើកូដ ៦ ខ្ទង់ទៅ Gmail របស់អ្នកហើយ!'
+            : 'Your email is not verified yet. Please enter the 6-digit code sent to your inbox.'
+        );
       } else {
         setError(res.error || (isKm ? 'លេខទូរស័ព្ទ/អ៊ីមែល ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ' : 'Invalid phone/email or password'));
       }
     }
   };
 
-  // Handle Direct Sign-Up Submit (Name, Phone, Address, Password) - Instant active account, zero OTP barrier
+  // Handle Direct Sign-Up Submit (Name, Email, Phone, Address, Password) -> Real Gmail 6-Digit OTP Verification
   const handleDirectRegisterSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setSuccessMsg('');
 
-    if (!registerData.name.trim()) {
-      setError(isKm ? 'សូមបញ្ចូលឈ្មោះពេញរបស់អ្នក' : 'Please enter your full name');
+    const cleanName = registerData.name.trim();
+    const cleanEmail = (registerData.email || '').trim().toLowerCase();
+    const cleanPhone = registerData.phone.trim();
+
+    if (cleanName.length < 2) {
+      setError(isKm ? 'សូមបញ្ចូលឈ្មោះពេញរបស់អ្នក (យ៉ាងតិច ២ តួអក្សរ)' : 'Please enter your full name');
       return;
     }
-    if (!registerData.phone.trim()) {
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setError(isKm ? 'សូមបញ្ចូលអាសយដ្ឋាន Gmail ឱ្យបានត្រឹមត្រូវ' : 'Please enter a valid Gmail/email address');
+      return;
+    }
+    if (!cleanPhone) {
       setError(isKm ? 'សូមបញ្ចូលលេខទូរស័ព្ទរបស់អ្នក' : 'Please enter your phone number');
       return;
     }
@@ -265,18 +301,33 @@ export const Auth = () => {
     }
 
     const payload = {
-      name: registerData.name.trim(),
-      phone: registerData.phone.trim(),
+      name: cleanName,
+      email: cleanEmail,
+      phone: cleanPhone,
       address: registerData.address ? registerData.address.trim() : '',
       password: registerData.password
     };
 
     const res = await customerRegister(payload);
     if (res.success) {
-      showToastMessage(isKm ? 'ចុះឈ្មោះ និងចូលគណនីជោគជ័យ!' : 'Account created & signed in successfully!');
-      setTimeout(() => {
-        navigate(from, { replace: true });
-      }, 500);
+      if (res.requireVerification || !res.data?.token) {
+        setVerifyEmail(res.email || cleanEmail);
+        setOtp(['', '', '', '', '', '']);
+        setResendCooldown(30);
+        setDevOtpHint(res.devCode || '');
+        setSlideDirection('forward');
+        setMode('verify');
+        showToastMessage(
+          isKm
+            ? `បានផ្ញើលេខកូដ OTP ៦ ខ្ទង់ទៅកាន់ ${res.email || cleanEmail} ហើយ! សូមពិនិត្យ Gmail របស់អ្នក។`
+            : `6-digit OTP code sent to ${res.email || cleanEmail}! Please check your Gmail inbox.`
+        );
+      } else {
+        showToastMessage(isKm ? 'ចុះឈ្មោះ និងចូលគណនីជោគជ័យ!' : 'Account created & signed in successfully!');
+        setTimeout(() => {
+          navigate(from, { replace: true });
+        }, 500);
+      }
     } else {
       setError(res.error || res.message || (isKm ? 'មិនអាចចុះឈ្មោះបានទេ' : 'Registration failed'));
     }
@@ -347,11 +398,14 @@ export const Auth = () => {
 
   const handleOtpPaste = (e) => {
     e.preventDefault();
-    const pastedData = e.clipboardData.getData('text').trim();
-    if (/^\d{6}$/.test(pastedData)) {
-      const digits = pastedData.split('');
-      setOtp(digits);
-      otpInputsRef.current[5]?.focus();
+    const digitsOnly = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+    if (digitsOnly.length > 0) {
+      const next = ['', '', '', '', '', ''];
+      for (let i = 0; i < digitsOnly.length; i++) {
+        next[i] = digitsOnly[i];
+      }
+      setOtp(next);
+      otpInputsRef.current[Math.min(digitsOnly.length, 5)]?.focus();
     }
   };
 
@@ -378,17 +432,26 @@ export const Auth = () => {
     }
   };
 
-  // Handle Resend OTP
+  // Handle Resend OTP (with 30s anti-spam cooldown)
   const handleResend = async () => {
-    if (resending) return;
+    if (resending || resendCooldown > 0) return;
     setResending(true);
     setError('');
     const res = await customerResend(verifyEmail);
     setResending(false);
     if (res.success) {
-      setSuccessMsg(isKm ? 'លេខកូដផ្ទៀងផ្ទាត់ត្រូវបានផ្ញើ!' : 'Verification code resent!');
+      setResendCooldown(30);
+      setDevOtpHint(res.devCode || '');
+      setSuccessMsg(
+        isKm
+          ? 'បានផ្ញើលេខកូដ OTP ថ្មីទៅកាន់ Gmail របស់អ្នកហើយ!'
+          : 'A new 6-digit verification code has been sent!'
+      );
     } else {
-      setError(res.error || 'Failed to resend code');
+      if (res.retryAfterSeconds) {
+        setResendCooldown(Number(res.retryAfterSeconds));
+      }
+      setError(res.error || (isKm ? 'មិនអាចផ្ញើកូដម្តងទៀតបានទេ' : 'Failed to resend code'));
     }
   };
 
@@ -858,6 +921,22 @@ export const Auth = () => {
                     />
                   </div>
 
+                  {/* Email (Gmail) Field for Real OTP Verification */}
+                  <div className="form-group auth-field-stagger" style={{ marginBottom: 'var(--space-sm)' }}>
+                    <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}>
+                      <Mail size={16} />
+                      <span>{isKm ? 'អ៊ីមែល (Gmail សម្រាប់ទទួលកូដ OTP)' : 'Email (Gmail for OTP)'} *</span>
+                    </label>
+                    <input
+                      type="email"
+                      className="form-input"
+                      placeholder="yourname@gmail.com"
+                      value={registerData.email}
+                      onChange={(e) => setRegisterData({ ...registerData, email: e.target.value })}
+                      required
+                    />
+                  </div>
+
                   {/* Phone Number Field */}
                   <div className="form-group auth-field-stagger" style={{ marginBottom: 'var(--space-sm)' }}>
                     <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}>
@@ -926,7 +1005,7 @@ export const Auth = () => {
 
                   <div className="auth-field-stagger" style={{ marginTop: 'var(--space-md)' }}>
                     <Button type="submit" variant="primary" fullWidth size="lg" disabled={loading}>
-                      {loading ? (isKm ? 'កំពុងបង្កើតគណនី...' : 'Creating account...') : (isKm ? 'ចុះឈ្មោះ និងចាប់ផ្តើមកុម្ម៉ង់' : 'Create Account & Start Ordering')}
+                      {loading ? (isKm ? 'កំពុងផ្ញើកូដ OTP...' : 'Sending OTP...') : (isKm ? 'ចុះឈ្មោះ និងទទួលកូដ OTP' : 'Sign Up & Get OTP Code')}
                     </Button>
                   </div>
 
@@ -1104,6 +1183,25 @@ export const Auth = () => {
                   </p>
                 </div>
 
+                {devOtpHint && (
+                  <div
+                    style={{
+                      backgroundColor: '#fffbeb',
+                      border: '1px solid #fde68a',
+                      color: '#92400e',
+                      borderRadius: '10px',
+                      padding: '8px 12px',
+                      fontSize: '0.8rem',
+                      textAlign: 'center',
+                      marginBottom: '12px',
+                      fontWeight: 600
+                    }}
+                  >
+                    {isKm ? `កូដសាកល្បង (Dev Mode — SMTP មិនទាន់ភ្ជាប់): ` : `Dev Mode OTP (SMTP not configured): `}
+                    <span style={{ fontFamily: 'monospace', fontSize: '0.95rem', fontWeight: 800, letterSpacing: '2px' }}>{devOtpHint}</span>
+                  </div>
+                )}
+
                 <div className="auth-otp-box" onPaste={handleOtpPaste}>
                   {otp.map((digit, idx) => (
                     <input
@@ -1135,13 +1233,14 @@ export const Auth = () => {
 
                   <button
                     type="button"
-                    disabled={resending}
+                    disabled={resending || resendCooldown > 0}
                     style={{
                       background: 'none',
                       border: 'none',
-                      color: 'var(--color-primary)',
-                      cursor: 'pointer',
+                      color: resendCooldown > 0 ? '#94a3b8' : 'var(--color-primary)',
+                      cursor: resending || resendCooldown > 0 ? 'not-allowed' : 'pointer',
                       fontSize: '0.85rem',
+                      fontWeight: 600,
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '4px'
@@ -1149,7 +1248,11 @@ export const Auth = () => {
                     onClick={handleResend}
                   >
                     <RefreshCw size={14} className={resending ? 'animate-spin' : ''} />
-                    <span>{isKm ? 'ផ្ញើកូដម្តងទៀត' : 'Resend code'}</span>
+                    <span>
+                      {resendCooldown > 0
+                        ? (isKm ? `ផ្ញើម្តងទៀត (${resendCooldown}វិ)` : `Resend (${resendCooldown}s)`)
+                        : (isKm ? 'ផ្ញើកូដម្តងទៀត' : 'Resend code')}
+                    </span>
                   </button>
                 </div>
               </form>

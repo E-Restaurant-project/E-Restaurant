@@ -43,7 +43,9 @@ const request = async (endpoint, options = {}) => {
 
     if (!response.ok) {
       return {
+        ...data,
         success: false,
+        status: response.status,
         error: data.message || `Request failed with status ${response.status}`,
       };
     }

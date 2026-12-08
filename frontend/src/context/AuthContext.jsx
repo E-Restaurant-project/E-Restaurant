@@ -133,6 +133,9 @@ export const AuthProvider = ({ children }) => {
     setLoading(false);
     return {
       success: false,
+      requireVerification: Boolean(res.requireVerification),
+      email: res.email || '',
+      devCode: res.devCode || '',
       error: res.error || 'Invalid email or password',
     };
   };
