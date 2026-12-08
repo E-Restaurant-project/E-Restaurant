@@ -794,93 +794,71 @@ export const Checkout = () => {
                 ))}
               </div>
 
-              {/* Promo / Coupon Code Section */}
-              <div style={{
-                margin: '12px 0',
-                padding: '10px 12px',
-                backgroundColor: '#F8FAFC',
-                borderRadius: '10px',
-                border: '1px dashed #CBD5E1'
-              }}>
-                <div style={{ fontSize: '0.82rem', fontWeight: 600, color: '#475569', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                  <Tag size={13} color="#881337" />
-                  <span>{isKm ? 'កូដបញ្ចុះតម្លៃ (Promo Code)' : 'Promo / Voucher Code'}</span>
+              {/* Promo / Coupon Code Section (Matches Cart Pill Style & Hidden When Inactive/Banner Closed) */}
+              {storeSettings?.announcement?.active !== false && storeSettings?.promoAvailable === true && (
+                <div style={{ margin: '12px 0' }}>
+                  {promoCode ? (
+                    <div style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      backgroundColor: '#ECFDF5',
+                      border: '1px solid #A7F3D0',
+                      borderRadius: '9999px',
+                      padding: '8px 14px',
+                      fontSize: '0.84rem'
+                    }}>
+                      <span style={{ color: '#065F46', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                        <Tag size={14} />
+                        ✓ {promoCode} (-{discountPercent}%)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={removePromo}
+                        style={{
+                          border: 'none',
+                          background: 'transparent',
+                          color: '#DC2626',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          fontSize: '0.78rem',
+                          padding: '2px 6px'
+                        }}
+                      >
+                        {isKm ? 'ដកចេញ' : 'Remove'}
+                      </button>
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                      <input
+                        type="text"
+                        className="form-input"
+                        value={inputPromoCode}
+                        onChange={(e) => setInputPromoCode(e.target.value.toUpperCase())}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleApplyCheckoutPromo();
+                          }
+                        }}
+                        placeholder={t('cart.promo_placeholder') || (isKm ? 'បញ្ចូលកូដ (ឧ. PHUM10)' : 'Enter code (e.g. PHUM10)')}
+                        style={{ padding: '0.55rem 0.9rem', fontSize: '0.85rem', textTransform: 'uppercase' }}
+                      />
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={handleApplyCheckoutPromo}
+                        disabled={isApplyingPromo}
+                        style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+                      >
+                        <Tag size={14} />
+                        <span>{isApplyingPromo ? '...' : (t('cart.apply_promo') || (isKm ? 'ប្រើប្រាស់' : 'Apply'))}</span>
+                      </Button>
+                    </div>
+                  )}
                 </div>
-                {promoCode ? (
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    backgroundColor: '#ECFDF5',
-                    border: '1px solid #A7F3D0',
-                    borderRadius: '8px',
-                    padding: '6px 10px',
-                    fontSize: '0.82rem'
-                  }}>
-                    <span style={{ color: '#065F46', fontWeight: 700 }}>
-                      ✓ {promoCode} (-{discountPercent}%)
-                    </span>
-                    <button
-                      type="button"
-                      onClick={removePromo}
-                      style={{
-                        border: 'none',
-                        background: 'transparent',
-                        color: '#DC2626',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        fontSize: '0.75rem',
-                        padding: '2px 4px'
-                      }}
-                    >
-                      {isKm ? 'ដកចេញ' : 'Remove'}
-                    </button>
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', gap: '6px' }}>
-                    <input
-                      type="text"
-                      value={inputPromoCode}
-                      onChange={(e) => setInputPromoCode(e.target.value.toUpperCase())}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleApplyCheckoutPromo();
-                        }
-                      }}
-                      placeholder={isKm ? 'បញ្ចូលកូដ (ឧ. PHUM10)' : 'Enter code (e.g. PHUM10)'}
-                      style={{
-                        flex: 1,
-                        minWidth: 0,
-                        padding: '6px 10px',
-                        fontSize: '0.82rem',
-                        borderRadius: '6px',
-                        border: '1px solid #CBD5E1',
-                        textTransform: 'uppercase',
-                        fontWeight: 600
-                      }}
-                    />
-                    <button
-                      type="button"
-                      onClick={handleApplyCheckoutPromo}
-                      disabled={isApplyingPromo}
-                      style={{
-                        padding: '6px 12px',
-                        fontSize: '0.82rem',
-                        fontWeight: 700,
-                        backgroundColor: '#881337',
-                        color: '#ffffff',
-                        border: 'none',
-                        borderRadius: '6px',
-                        cursor: 'pointer',
-                        whiteSpace: 'nowrap'
-                      }}
-                    >
-                      {isApplyingPromo ? (isKm ? '...' : '...') : (isKm ? 'ប្រើប្រាស់' : 'Apply')}
-                    </button>
-                  </div>
-                )}
-              </div>
+              )}
 
               <div style={{ borderTop: '1px solid var(--color-border)', paddingTop: 'var(--space-sm)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px', fontSize: '0.9rem' }}>

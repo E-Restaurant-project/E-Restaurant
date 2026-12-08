@@ -304,15 +304,29 @@ export const createOrder = async (req, res) => {
       serverDeliveryFee = serverSubtotal >= freeDeliveryThreshold ? 0 : standardDeliveryFee;
     }
 
-    // 6. Server-Side Promo Code Validation (Checks active Promo & PromoCode collections)
+    // 6. Server-Side Promo Code Validation (Unbypassable: requires global banner active + active DB promo)
     let serverDiscount = 0;
     let appliedPromoCode = null;
     let appliedDiscountPercent = 0;
+    const promosEnabled = setting?.announcement?.active !== false;
 
-    if (promoCode && typeof promoCode === 'string') {
+    if (promoCode && typeof promoCode === 'string' && promoCode.trim()) {
+      if (!promosEnabled) {
+        return res.status(400).json({
+          success: false,
+          message: 'Promotions are currently closed. Please remove the promo code and try again.'
+        });
+      }
+
       const cleanCode = promoCode.trim().toUpperCase();
       const promo = await PromoCode.findOne({ code: cleanCode, is_active: { $ne: false } });
-      if (promo && serverSubtotal >= (promo.min_spend || 0)) {
+      if (promo) {
+        if (serverSubtotal < (promo.min_spend || 0)) {
+          return res.status(400).json({
+            success: false,
+            message: `Minimum spend of $${Number(promo.min_spend).toFixed(2)} is required for promo code ${promo.code}.`
+          });
+        }
         appliedPromoCode = promo.code;
         if (promo.discount_type === 'percentage') {
           appliedDiscountPercent = Number(promo.discount_value) || 0;
@@ -322,11 +336,15 @@ export const createOrder = async (req, res) => {
         }
       } else {
         const legacyPromo = await Promo.findOne({ code: cleanCode, active: true });
-        if (legacyPromo) {
-          appliedPromoCode = legacyPromo.code;
-          appliedDiscountPercent = Number(legacyPromo.discount) || 0;
-          serverDiscount = Math.round(((serverSubtotal * appliedDiscountPercent) / 100) * 100) / 100;
+        if (!legacyPromo) {
+          return res.status(400).json({
+            success: false,
+            message: 'This promo code is invalid or no longer active. Please remove it and try again.'
+          });
         }
+        appliedPromoCode = legacyPromo.code;
+        appliedDiscountPercent = Number(legacyPromo.discount) || 0;
+        serverDiscount = Math.round(((serverSubtotal * appliedDiscountPercent) / 100) * 100) / 100;
       }
     }
 

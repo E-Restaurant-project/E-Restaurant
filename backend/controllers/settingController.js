@@ -1,5 +1,16 @@
 import { Setting } from '../models/Setting.js';
+import { Promo } from '../models/Promo.js';
+import { PromoCode } from '../models/PromoCode.js';
 import { getActiveCheckoutCount } from './paymentController.js';
+
+const computePromoAvailable = async (settingObj) => {
+  if (settingObj?.announcement?.active === false) return false;
+  const [activePromos, activePromoCodes] = await Promise.all([
+    Promo.countDocuments({ active: true }),
+    PromoCode.countDocuments({ is_active: { $ne: false } })
+  ]);
+  return activePromos + activePromoCodes > 0;
+};
 
 // @desc    Get store settings
 // @route   GET /api/settings
@@ -22,6 +33,7 @@ export const getSettings = async (req, res) => {
     const safeSetting = setting.toObject ? setting.toObject() : { ...setting };
     safeSetting.categoryDiscounts = {};
     safeSetting.activeCheckoutCount = getActiveCheckoutCount();
+    safeSetting.promoAvailable = await computePromoAvailable(safeSetting);
     res.json({ success: true, data: safeSetting });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -53,6 +65,7 @@ export const updateSettings = async (req, res) => {
     const safeSetting = setting.toObject ? setting.toObject() : { ...setting };
     safeSetting.categoryDiscounts = {};
     safeSetting.activeCheckoutCount = getActiveCheckoutCount();
+    safeSetting.promoAvailable = await computePromoAvailable(safeSetting);
     res.json({ success: true, data: safeSetting });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });
