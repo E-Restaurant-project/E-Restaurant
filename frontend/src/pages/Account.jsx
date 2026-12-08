@@ -973,66 +973,12 @@ export const Account = () => {
                   </h2>
                   <p>
                     {isKm
-                      ? 'ពិនិត្យមើលស្ថានភាពសុវត្ថិភាពគណនី និងការផ្ទៀងផ្ទាត់ OTP របស់អ្នក។'
-                      : 'Overview of account protection, verification status, and login session.'}
+                      ? 'ពិនិត្យមើល និងគ្រប់គ្រងឧបករណ៍ដែលកំពុងចូលប្រើគណនីរបស់អ្នក។'
+                      : 'Review and manage all devices currently signed in to your account.'}
                   </p>
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)' }}>
-                  {/* Security Item 1: Email Verification */}
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: 'var(--space-lg)',
-                      border: '1px solid var(--color-border)',
-                      borderRadius: 'var(--radius-lg)',
-                      backgroundColor: '#ffffff'
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                      <div
-                        style={{
-                          width: '40px',
-                          height: '40px',
-                          borderRadius: '50%',
-                          backgroundColor: '#dcfce7',
-                          color: '#16a34a',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center'
-                        }}
-                      >
-                        <ShieldCheck size={22} />
-                      </div>
-                      <div>
-                        <strong style={{ fontSize: '0.95rem', color: 'var(--color-text-main)' }}>
-                          {customerUser.email?.endsWith('@phone.phumyeung.local')
-                            ? (isKm ? 'គណនីទូរស័ព្ទសុវត្ថិភាព' : 'Verified Phone Account')
-                            : (isKm ? 'ការផ្ទៀងផ្ទាត់អ៊ីមែល' : 'Email Verification')}
-                        </strong>
-                        <div style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>
-                          {customerUser.email?.endsWith('@phone.phumyeung.local')
-                            ? customerUser.phone
-                            : customerUser.email}
-                        </div>
-                      </div>
-                    </div>
-
-                    <span
-                      style={{
-                        backgroundColor: '#dcfce7',
-                        color: '#15803d',
-                        fontSize: '0.78rem',
-                        fontWeight: 700,
-                        padding: '4px 10px',
-                        borderRadius: 'var(--radius-full)'
-                      }}
-                    >
-                      ✓ {isKm ? 'បានផ្ទៀងផ្ទាត់' : 'Verified'}
-                    </span>
-                  </div>
 
                   {/* Security Item 2: Gmail-Style Active Devices / Sessions */}
                   <div
