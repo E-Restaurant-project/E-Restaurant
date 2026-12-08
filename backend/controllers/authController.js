@@ -428,28 +428,28 @@ const normalizePhone = (raw = '') => {
 
 const isValidKhPhone = (phone) => /^0[1-9]\d{7,8}$/.test(phone);
 
+const OTP_TTL_MS = 10 * 60 * 1000;       // 10 minutes
+const RESEND_COOLDOWN_MS = 30 * 1000;    // 30 seconds anti-spam cooldown
+
 // ========================
-// 2. Customer Register (Phone + Password, Instant Active Account)
+// 2. Customer Register (Real Gmail 6-Digit OTP Verification)
 // ========================
 export const registerCustomer = async (req, res) => {
   try {
     const { name, email, password, phone, address } = req.body;
-
-    if (!name || !password || (!phone && !email)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Name, phone number, and password are required'
-      });
-    }
-
-    if (String(password).length < 6) {
-      return res.status(400).json({
-        success: false,
-        message: 'Password must be at least 6 characters'
-      });
-    }
-
+    const cleanName = String(name || '').trim();
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanPassword = String(password || '');
     const cleanPhone = phone ? normalizePhone(phone) : '';
+    const cleanAddress = address ? String(address).trim() : '';
+
+    if (cleanName.length < 2 || !cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || cleanPassword.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide a valid name, Gmail/email address, and password (min 6 characters).'
+      });
+    }
+
     if (cleanPhone && !isValidKhPhone(cleanPhone)) {
       return res.status(400).json({
         success: false,
@@ -457,52 +457,72 @@ export const registerCustomer = async (req, res) => {
       });
     }
 
+    const existingUser = await User.findOne({ email: cleanEmail });
+    if (existingUser && existingUser.isVerified) {
+      return res.status(409).json({
+        success: false,
+        message: 'This email is already registered. Please sign in.'
+      });
+    }
+
+    // Check duplicate phone against OTHER verified accounts
     if (cleanPhone) {
-      const phoneExists = await User.findOne({ phone: cleanPhone });
+      const phoneQuery = existingUser
+        ? { phone: cleanPhone, _id: { $ne: existingUser._id }, isVerified: true }
+        : { phone: cleanPhone, isVerified: true };
+      const phoneExists = await User.findOne(phoneQuery);
       if (phoneExists) {
-        return res.status(400).json({
+        return res.status(409).json({
           success: false,
-          message: 'An account with this phone number already exists'
+          message: 'An account with this phone number already exists.'
         });
       }
     }
 
-    const cleanEmail = email && String(email).trim()
-      ? String(email).trim().toLowerCase()
-      : `${cleanPhone}@phone.phumyeung.local`;
+    // Generate cryptographically secure 6-digit OTP (10-minute TTL)
+    const otpCode = generate6DigitCode();
+    const otpExpiresAt = new Date(Date.now() + OTP_TTL_MS);
+    const now = new Date();
 
-    const existingUser = await User.findOne({ email: cleanEmail });
-    if (existingUser) {
-      return res.status(400).json({
-        success: false,
-        message: 'An account with this email or phone already exists'
+    if (existingUser && !existingUser.isVerified) {
+      // Allow re-registering an unverified email with fresh details & fresh OTP
+      existingUser.name = cleanName;
+      existingUser.password = cleanPassword; // pre-save hook hashes it
+      existingUser.phone = cleanPhone || existingUser.phone;
+      existingUser.address = cleanAddress || existingUser.address;
+      existingUser.isVerified = false;
+      existingUser.verificationCode = otpCode;
+      existingUser.verificationCodeExpires = otpExpiresAt;
+      existingUser.otpLastSentAt = now;
+      await existingUser.save();
+    } else {
+      await User.create({
+        name: cleanName,
+        email: cleanEmail,
+        password: cleanPassword,
+        phone: cleanPhone,
+        address: cleanAddress,
+        role: 'customer',
+        isVerified: false,
+        verificationCode: otpCode,
+        verificationCodeExpires: otpExpiresAt,
+        otpLastSentAt: now
       });
     }
 
-    const newUser = await User.create({
-      name: String(name).trim(),
-      email: cleanEmail,
-      password,
-      phone: cleanPhone,
-      address: address ? String(address).trim() : '',
-      role: 'customer',
-      isVerified: true
-    });
-
-    const token = generateToken(newUser._id);
+    const mailResult = await sendVerificationEmail(cleanEmail, otpCode, cleanName);
+    const emailSent = Boolean(mailResult?.realEmailSent);
 
     res.status(201).json({
       success: true,
-      message: 'Account created successfully!',
-      data: {
-        id: newUser._id,
-        name: newUser.name,
-        email: newUser.email,
-        phone: newUser.phone,
-        address: newUser.address,
-        role: newUser.role,
-        token
-      }
+      requireVerification: true,
+      emailSent,
+      email: cleanEmail,
+      message: emailSent
+        ? 'A 6-digit verification code has been sent to your Gmail inbox.'
+        : 'Account created! Please check your email for the 6-digit verification code.',
+      // Clean Dev Fallback ONLY in non-production when SMTP is not yet configured
+      ...(!emailSent && process.env.NODE_ENV !== 'production' ? { devCode: otpCode } : {})
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -598,20 +618,37 @@ export const resendCode = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Account is already verified. Please sign in.' });
     }
 
+    // 30-second anti-spam cooldown
+    if (user.otpLastSentAt) {
+      const elapsed = Date.now() - new Date(user.otpLastSentAt).getTime();
+      if (elapsed < RESEND_COOLDOWN_MS) {
+        const retryAfterSeconds = Math.ceil((RESEND_COOLDOWN_MS - elapsed) / 1000);
+        return res.status(429).json({
+          success: false,
+          retryAfterSeconds,
+          message: `Please wait ${retryAfterSeconds}s before requesting a new verification code.`
+        });
+      }
+    }
+
     const code = generate6DigitCode();
     user.verificationCode = code;
-    user.verificationCodeExpires = new Date(Date.now() + 10 * 60 * 1000);
+    user.verificationCodeExpires = new Date(Date.now() + OTP_TTL_MS);
+    user.otpLastSentAt = new Date();
     await user.save();
 
     const mailResult = await sendVerificationEmail(cleanEmail, code, user.name);
+    const emailSent = Boolean(mailResult?.realEmailSent);
 
     res.json({
       success: true,
-      message: mailResult.realEmailSent
-        ? 'New verification code has been sent to your Gmail inbox'
-        : 'New verification code has been sent to your Gmail inbox',
+      message: emailSent
+        ? 'A new 6-digit verification code has been sent to your Gmail inbox.'
+        : 'A new verification code has been generated.',
       email: cleanEmail,
-      realEmailSent: mailResult.realEmailSent || false,
+      emailSent,
+      realEmailSent: emailSent,
+      ...(!emailSent && process.env.NODE_ENV !== 'production' ? { devCode: code } : {})
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -663,18 +700,28 @@ export const customerLogin = async (req, res) => {
     }
 
     if (!user.isVerified) {
-      // Auto-send a new code if unverified legacy email user
-      const code = generate6DigitCode();
-      user.verificationCode = code;
-      user.verificationCodeExpires = new Date(Date.now() + 10 * 60 * 1000);
-      await user.save();
-      await sendVerificationEmail(user.email, code, user.name);
+      // Auto-send a fresh code if cooldown has passed
+      const elapsed = user.otpLastSentAt ? Date.now() - new Date(user.otpLastSentAt).getTime() : Infinity;
+      let emailSent = false;
+      let code = user.verificationCode;
+
+      if (elapsed >= RESEND_COOLDOWN_MS || !code) {
+        code = generate6DigitCode();
+        user.verificationCode = code;
+        user.verificationCodeExpires = new Date(Date.now() + OTP_TTL_MS);
+        user.otpLastSentAt = new Date();
+        await user.save();
+        const mailResult = await sendVerificationEmail(user.email, code, user.name);
+        emailSent = Boolean(mailResult?.realEmailSent);
+      }
 
       return res.status(403).json({
         success: false,
         requireVerification: true,
         email: user.email,
-        message: 'Your email address is not verified yet. A verification code has been sent.',
+        emailSent,
+        message: 'Your email address is not verified yet. Please enter the 6-digit OTP sent to your email.',
+        ...(!emailSent && process.env.NODE_ENV !== 'production' && code ? { devCode: code } : {})
       });
     }
 

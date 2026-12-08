@@ -14,6 +14,7 @@ const userSchema = new mongoose.Schema(
     avatar: { type: String, default: '' },
     verificationCode: { type: String, default: null },
     verificationCodeExpires: { type: Date, default: null },
+    otpLastSentAt: { type: Date, default: null },
     resetPasswordCode: { type: String, default: null },
     resetPasswordExpires: { type: Date, default: null },
     twoFactorEnabled: { type: Boolean, default: false },

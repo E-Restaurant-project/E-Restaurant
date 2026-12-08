@@ -9,11 +9,30 @@ dotenv.config({ path: path.resolve(__dirname, '../.env') });
 dotenv.config();
 
 /**
+ * Resolves Gmail SMTP credentials from EMAIL_USER/EMAIL_PASS or SMTP_USER/SMTP_PASS
+ */
+const getSmtpCredentials = () => {
+  const emailUser = (process.env.EMAIL_USER || process.env.SMTP_USER || '').trim();
+  const emailPass = (process.env.EMAIL_PASS || process.env.SMTP_PASS || '').trim().replace(/\s+/g, '');
+  return { emailUser, emailPass };
+};
+
+/**
+ * XSS-safe HTML escaping for customer-supplied names injected into email templates
+ */
+const escapeHtml = (str) =>
+  String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+/**
  * Creates and returns an authenticated Nodemailer transporter for Gmail
  */
 const getTransporter = () => {
-  const emailUser = process.env.EMAIL_USER?.trim();
-  const emailPass = process.env.EMAIL_PASS?.trim()?.replace(/\s+/g, ''); // strip spaces from App Password
+  const { emailUser, emailPass } = getSmtpCredentials();
 
   if (!emailUser || !emailPass) {
     return null;
@@ -27,9 +46,6 @@ const getTransporter = () => {
     auth: {
       user: emailUser,
       pass: emailPass
-    },
-    tls: {
-      rejectUnauthorized: false
     }
   });
 };
@@ -38,8 +54,9 @@ const getTransporter = () => {
  * Sends a REAL 6-digit OTP verification code to customer's Gmail
  */
 export const sendVerificationEmail = async (toEmail, code, name = 'Valued Customer') => {
-  const emailUser = process.env.EMAIL_USER?.trim();
-  const emailPass = process.env.EMAIL_PASS?.trim()?.replace(/\s+/g, '');
+  const { emailUser, emailPass } = getSmtpCredentials();
+  const safeName = escapeHtml(name || 'Valued Customer');
+  const safeCode = escapeHtml(code);
 
   console.log(`\n======================================================`);
   console.log(`📧 [Real Gmail OTP Dispatch System]`);
@@ -91,7 +108,7 @@ export const sendVerificationEmail = async (toEmail, code, name = 'Valued Custom
           <!-- Body Content -->
           <div style="padding: 32px 28px;">
             <p style="font-size: 16px; color: #231f1e; margin: 0 0 16px; font-weight: 600;">
-              សួស្តី <strong>${name}</strong>,
+              សួស្តី <strong>${safeName}</strong>,
             </p>
             <p style="font-size: 14.5px; line-height: 1.6; color: #55514f; margin: 0 0 24px;">
               សូមអរគុណសម្រាប់ការចុះឈ្មោះគណនីជាមួយ <strong>ភោជនីយដ្ឋាន ភូមិយើង</strong>។ សូមប្រើប្រាស់លេខកូដសម្ងាត់ OTP ៦ ខ្ទង់ខាងក្រោមនេះ ដើម្បីផ្ទៀងផ្ទាត់គណនី Gmail របស់អ្នក៖
@@ -103,7 +120,7 @@ export const sendVerificationEmail = async (toEmail, code, name = 'Valued Custom
                 លេខកូដផ្ទៀងផ្ទាត់ / Verification Code
               </div>
               <div style="font-size: 36px; font-weight: 900; color: #800020; letter-spacing: 8px; font-family: monospace;">
-                ${code}
+                ${safeCode}
               </div>
               <div style="font-size: 12px; color: #8b8380; margin-top: 8px;">
                 ⏱️ មានសុពលភាពរយៈពេល <strong>១០ នាទី</strong> ប៉ុណ្ណោះ
@@ -157,8 +174,9 @@ export const sendVerificationEmail = async (toEmail, code, name = 'Valued Custom
  * Sends Admin 2FA Security Email
  */
 export const sendAdmin2FAEmail = async (toEmail, code, name = 'Administrator') => {
-  const emailUser = process.env.EMAIL_USER?.trim();
-  const emailPass = process.env.EMAIL_PASS?.trim()?.replace(/\s+/g, '');
+  const { emailUser, emailPass } = getSmtpCredentials();
+  const safeName = escapeHtml(name || 'Administrator');
+  const safeCode = escapeHtml(code);
 
   console.log(`\n======================================================`);
   console.log(`🔐 [ADMIN 2-FACTOR AUTHENTICATION (2FA)]`);
@@ -178,11 +196,11 @@ export const sendAdmin2FAEmail = async (toEmail, code, name = 'Administrator') =
     const htmlContent = `
       <div style="font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; border: 2px solid #800020; border-radius: 12px; background: #ffffff;">
         <h2 style="color: #800020; margin-top: 0;">🛡️ Phum Yeung Admin 2FA Code</h2>
-        <p>Hello <strong>${name}</strong>,</p>
+        <p>Hello <strong>${safeName}</strong>,</p>
         <p>Your Admin 2FA security code is:</p>
         <div style="text-align: center; margin: 24px 0;">
           <div style="display: inline-block; padding: 12px 28px; background: #800020; color: #fff; font-size: 32px; font-weight: 800; letter-spacing: 6px; border-radius: 8px;">
-            ${code}
+            ${safeCode}
           </div>
           <div style="color: #888; font-size: 12px; margin-top: 8px;">Valid for 5 minutes.</div>
         </div>
@@ -207,8 +225,9 @@ export const sendAdmin2FAEmail = async (toEmail, code, name = 'Administrator') =
  * Sends a Password Reset OTP code to customer or admin Gmail
  */
 export const sendPasswordResetEmail = async (toEmail, code, name = 'Customer') => {
-  const emailUser = process.env.EMAIL_USER?.trim();
-  const emailPass = process.env.EMAIL_PASS?.trim()?.replace(/\s+/g, '');
+  const { emailUser, emailPass } = getSmtpCredentials();
+  const safeName = escapeHtml(name || 'Customer');
+  const safeCode = escapeHtml(code);
 
   console.log('\n======================================================');
   console.log('🔑 [Password Reset OTP Dispatch]');
@@ -253,7 +272,7 @@ export const sendPasswordResetEmail = async (toEmail, code, name = 'Customer') =
 
           <div style="padding: 32px 28px;">
             <p style="font-size: 16px; color: #231f1e; margin: 0 0 16px; font-weight: 600;">
-              សួស្តី <strong>${name}</strong>,
+              សួស្តី <strong>${safeName}</strong>,
             </p>
             <p style="font-size: 14.5px; line-height: 1.6; color: #55514f; margin: 0 0 24px;">
               យើងបានទទួលសំណើសុំកំណត់ពាក្យសម្ងាត់គណនីរបស់អ្នកឡើងវិញ។ សូមប្រើប្រាស់លេខកូដសម្ងាត់ OTP ៦ ខ្ទង់ខាងក្រោមនេះ ដើម្បីប្តូរពាក្យសម្ងាត់ថ្មី៖
@@ -264,7 +283,7 @@ export const sendPasswordResetEmail = async (toEmail, code, name = 'Customer') =
                 លេខកូដប្តូរពាក្យសម្ងាត់ / Password Reset Code
               </div>
               <div style="font-size: 36px; font-weight: 900; color: #800020; letter-spacing: 8px; font-family: monospace;">
-                ${code}
+                ${safeCode}
               </div>
               <div style="font-size: 12px; color: #8b8380; margin-top: 8px;">
                 ⏱️ មានសុពលភាពរយៈពេល <strong>១០ នាទី</strong> ប៉ុណ្ណោះ
