@@ -633,13 +633,15 @@ export const Account = () => {
                         />
                         <span
                           style={{
-                            fontSize: '0.72rem',
+                            fontSize: '0.7rem',
+                            lineHeight: 1.2,
                             backgroundColor: '#e2e8f0',
                             color: '#475569',
-                            padding: '2px 6px',
+                            padding: '2px 7px',
                             borderRadius: '4px',
                             fontWeight: 600,
-                            whiteSpace: 'nowrap'
+                            whiteSpace: 'nowrap',
+                            flexShrink: 0
                           }}
                         >
                           {customerUser.email?.endsWith('@phone.phumyeung.local') ? (isKm ? 'ទូរស័ព្ទ' : 'Phone') : (isKm ? 'ចម្បង' : 'Primary')}
