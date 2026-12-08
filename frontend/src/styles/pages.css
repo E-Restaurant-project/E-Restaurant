@@ -3021,8 +3021,8 @@
 .account-form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: var(--space-lg);
-  margin-bottom: var(--space-lg);
+  gap: var(--space-md) var(--space-lg);
+  margin-bottom: var(--space-md);
 }
 
 .account-input-wrap {

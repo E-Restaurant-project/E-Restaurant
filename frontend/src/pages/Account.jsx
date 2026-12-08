@@ -669,19 +669,19 @@ export const Account = () => {
                       </span>
                     </div>
 
-                    {/* Primary Address */}
-                    <div className="account-input-wrap" style={{ gridColumn: 'span 2' }}>
+                    {/* Primary Address (Compact 2nd Row Right Column — matches Security card height) */}
+                    <div className="account-input-wrap">
                       <label>
                         <MapPin size={15} color="var(--color-primary)" />
                         <span>{isKm ? 'អាសយដ្ឋានដឹកជញ្ជូនចម្បង' : 'Default Delivery Address'}</span>
                       </label>
                       <div className="account-input-field">
-                        <textarea
-                          rows={3}
+                        <input
+                          type="text"
                           placeholder={
                             isKm
-                              ? 'ផ្ទះលេខ, ផ្លូវ, សង្កាត់, ខណ្ឌ, រាជធានីភ្នំពេញ (ចំណាំទីតាំង)...'
-                              : 'House No, Street, Sangkat, Khan, Phnom Penh (Landmark)...'
+                              ? 'ផ្ទះលេខ, ផ្លូវ, សង្កាត់, ខណ្ឌ, រាជធានីភ្នំពេញ...'
+                              : 'House No, Street, Sangkat, Khan, Phnom Penh...'
                           }
                           value={profileForm.address}
                           onChange={(e) => setProfileForm({ ...profileForm, address: e.target.value })}
@@ -689,14 +689,14 @@ export const Account = () => {
                       </div>
                       <span className="account-input-helper">
                         {isKm
-                          ? 'អាសយដ្ឋាននេះនឹងត្រូវបានបំពេញដោយស្វ័យប្រវត្តិនៅពេលកុម្ម៉ង់'
-                          : 'This will auto-fill your checkout address for easy ordering'}
+                          ? 'បំពេញដោយស្វ័យប្រវត្តិនៅពេលកុម្ម៉ង់'
+                          : 'Auto-filled at checkout for faster ordering'}
                       </span>
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', gap: '12px', marginTop: 'var(--space-md)' }}>
-                    <Button type="submit" variant="primary" disabled={loading} icon={<Check size={16} />}>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: 'var(--space-sm)' }}>
+                    <Button type="submit" variant="primary" size="sm" disabled={loading} icon={<Check size={15} />}>
                       {loading ? (isKm ? 'កំពុងរក្សាទុក...' : 'Saving...') : (isKm ? 'រក្សាទុកការផ្លាស់ប្តូរ' : 'Save Changes')}
                     </Button>
                   </div>
