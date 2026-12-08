@@ -7,6 +7,8 @@ import { Setting } from '../models/Setting.js';
 import { PromoCode } from '../models/PromoCode.js';
 import { Promo } from '../models/Promo.js';
 import { verifyBakongMd5ServerSide, getGeneratedKhqrMeta } from './paymentController.js';
+import { pushCustomerNotification } from './notificationController.js';
+import { Notification } from '../models/Notification.js';
 import { logSecurityEvent } from '../utils/securityLogger.js';
 
 const escapeRegex = (str = '') => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -433,6 +435,47 @@ export const createOrder = async (req, res) => {
       console.warn('[OrderController] Warning: Could not create OrderItem records:', itemErr.message);
     }
 
+    // 10b. Notify logged-in customer of Order Created + VIP $5+ milestone
+    if (newOrder.customer_id) {
+      pushCustomerNotification({
+        customerId: newOrder.customer_id,
+        type: 'order',
+        title_km: `ការកុម្ម៉ង់ #${newOrder.orderId} ត្រូវបានទទួល!`,
+        title_en: `Order #${newOrder.orderId} Received!`,
+        message_km: `យើងបានទទួលការកុម្ម៉ង់តម្លៃ $${Number(newOrder.total).toFixed(2)} របស់អ្នកហើយ កំពុងរៀបចំជូន។`,
+        message_en: `We received your $${Number(newOrder.total).toFixed(2)} order and are preparing it now.`,
+        link: `/track/${newOrder.orderId}`
+      });
+
+      // Check VIP $5+ unlock milestone asynchronously
+      (async () => {
+        try {
+          const validOrders = await Order.find({
+            customer_id: newOrder.customer_id,
+            status: { $ne: 'cancelled' }
+          }).select('total');
+          const spent = validOrders.reduce((s, o) => s + (Number(o.total) || 0), 0);
+          if (spent >= 5) {
+            const alreadyNotified = await Notification.exists({
+              customerId: String(newOrder.customer_id),
+              type: 'vip'
+            });
+            if (!alreadyNotified) {
+              await pushCustomerNotification({
+                customerId: newOrder.customer_id,
+                type: 'vip',
+                title_km: 'អបអរសាទរ! អ្នកបានក្លាយជាសមាជិក VIP ភូមិយើង',
+                title_en: 'Congratulations! You Unlocked VIP Member Status',
+                message_km: 'សូមអរគុណសម្រាប់ការគាំទ្រគ្រប់ $5+! អ្នកទទួលបានស្លាកសមាជិក VIP ភូមិយើងហើយ។',
+                message_en: 'Thank you for reaching $5+ in orders! Your VIP Member badge is now active.',
+                link: '/account'
+              });
+            }
+          }
+        } catch (_) {}
+      })();
+    }
+
     return res.status(201).json({ success: true, data: newOrder });
   } catch (error) {
     console.error('[OrderController] createOrder Error:', error);
@@ -502,6 +545,51 @@ export const updateOrderStatus = async (req, res) => {
         await Payment.findOneAndUpdate({ order_id: cleanId }, { status: 'failed' });
       }
     } catch (_) {}
+
+    // Notify customer in real time when order status changes
+    if (savedOrder.customer_id && status !== previousStatus) {
+      const statusMessages = {
+        confirmed: {
+          title_km: `ការកុម្ម៉ង់ #${savedOrder.orderId} ត្រូវបានបញ្ជាក់`,
+          title_en: `Order #${savedOrder.orderId} Confirmed`,
+          message_km: 'ហាងបានបញ្ជាក់ទទួលការកុម្ម៉ង់របស់អ្នកហើយ។',
+          message_en: 'Your order has been confirmed by our kitchen.'
+        },
+        preparing: {
+          title_km: `កំពុងចម្អិនការកុម្ម៉ង់ #${savedOrder.orderId}`,
+          title_en: `Preparing Order #${savedOrder.orderId}`,
+          message_km: 'ចុងភៅភូមិយើងកំពុងចម្អិនម្ហូបថ្មីៗជូនអ្នក!',
+          message_en: 'Our chefs are freshly preparing your meal now!'
+        },
+        delivering: {
+          title_km: `កំពុងដឹកជញ្ជូនការកុម្ម៉ង់ #${savedOrder.orderId}`,
+          title_en: `Order #${savedOrder.orderId} Is On The Way`,
+          message_km: 'អ្នកដឹកជញ្ជូនកំពុងធ្វើដំណើរទៅរកទីតាំងរបស់អ្នក។',
+          message_en: 'Our courier is on the way to your delivery address.'
+        },
+        completed: {
+          title_km: `បានប្រគល់ការកុម្ម៉ង់ #${savedOrder.orderId} ជោគជ័យ!`,
+          title_en: `Order #${savedOrder.orderId} Delivered!`,
+          message_km: 'សូមអរគុណសម្រាប់ការកុម្ម៉ង់ពីភោជនីយដ្ឋាន ភូមិយើង!',
+          message_en: 'Enjoy your meal! Thank you for ordering from Phum Yeung.'
+        },
+        cancelled: {
+          title_km: `ការកុម្ម៉ង់ #${savedOrder.orderId} ត្រូវបានបោះបង់`,
+          title_en: `Order #${savedOrder.orderId} Cancelled`,
+          message_km: 'ការកុម្ម៉ង់នេះត្រូវបានបោះបង់។ សូមទាក់ទងមកហាងបើមានចម្ងល់។',
+          message_en: 'This order has been cancelled. Contact support if needed.'
+        }
+      };
+      const copy = statusMessages[status];
+      if (copy) {
+        pushCustomerNotification({
+          customerId: savedOrder.customer_id,
+          type: 'order',
+          ...copy,
+          link: `/track/${savedOrder.orderId}`
+        });
+      }
+    }
 
     res.json({ success: true, data: savedOrder });
   } catch (error) {

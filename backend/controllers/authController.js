@@ -7,12 +7,104 @@ import { Order } from '../models/Order.js';
 import { sendVerificationEmail, sendAdmin2FAEmail, sendPasswordResetEmail } from '../config/mailer.js';
 import { getJwtSecret } from '../middleware/authMiddleware.js';
 import { logSecurityEvent, getClientIp, isLocalIp } from '../utils/securityLogger.js';
+import { pushCustomerNotification } from './notificationController.js';
 
 const generateToken = (id, sid = null) => {
   const payload = sid ? { id, sid } : { id };
   return jwt.sign(payload, getJwtSecret(), {
     expiresIn: '30d'
   });
+};
+
+/**
+ * Parses User-Agent into clean Gmail-style device info (OS, Browser, deviceType, deviceLabel)
+ */
+const parseDeviceInfo = (req) => {
+  const ua = String(req.headers?.['user-agent'] || '');
+  const ip = getClientIp(req);
+
+  let os = 'Unknown OS';
+  let deviceType = 'desktop';
+  if (/iPhone/i.test(ua)) {
+    os = 'iPhone (iOS)';
+    deviceType = 'mobile';
+  } else if (/iPad/i.test(ua)) {
+    os = 'iPad (iPadOS)';
+    deviceType = 'tablet';
+  } else if (/Android/i.test(ua)) {
+    const modelMatch = ua.match(/Android[^;)]*;\s*([^;)]+?)(?:\s+Build|\))/i);
+    const model = modelMatch?.[1]?.trim();
+    os = model && model.length <= 28 && !/^K$/i.test(model) ? `Android (${model})` : 'Android Mobile';
+    deviceType = /Mobile/i.test(ua) ? 'mobile' : 'tablet';
+  } else if (/Windows NT 10\.0|Windows NT 11\.0/i.test(ua)) {
+    os = 'Windows 10/11';
+  } else if (/Windows/i.test(ua)) {
+    os = 'Windows PC';
+  } else if (/Macintosh|Mac OS X/i.test(ua)) {
+    os = 'macOS';
+  } else if (/Linux/i.test(ua)) {
+    os = 'Linux';
+  }
+
+  let browser = 'Web Browser';
+  if (/Edg\//i.test(ua)) browser = 'Microsoft Edge';
+  else if (/OPR\/|Opera/i.test(ua)) browser = 'Opera';
+  else if (/Chrome\//i.test(ua) && !/Edg\//i.test(ua)) browser = 'Chrome';
+  else if (/Firefox\//i.test(ua)) browser = 'Firefox';
+  else if (/Safari\//i.test(ua) && !/Chrome\//i.test(ua)) browser = 'Safari';
+  else if (/Telegram/i.test(ua)) browser = 'Telegram';
+
+  return {
+    os,
+    browser,
+    deviceType,
+    deviceLabel: `${os} • ${browser}`,
+    ip
+  };
+};
+
+/**
+ * Creates and records a persistent Customer device session (keeps last 10 devices)
+ */
+const issueCustomerSession = async (user, req) => {
+  const sessionId = crypto.randomBytes(16).toString('hex');
+  const info = parseDeviceInfo(req);
+  const now = new Date();
+
+  const existing = Array.isArray(user.customerSessions) ? user.customerSessions : [];
+  const isNewDevice = !existing.some(
+    (s) => s.deviceLabel === info.deviceLabel && s.ip === info.ip
+  );
+
+  user.customerSessions = [
+    ...existing,
+    {
+      sessionId,
+      deviceLabel: info.deviceLabel,
+      deviceType: info.deviceType,
+      browser: info.browser,
+      os: info.os,
+      ip: info.ip,
+      createdAt: now,
+      lastActiveAt: now
+    }
+  ].slice(-10);
+
+  await user.save();
+
+  if (isNewDevice) {
+    pushCustomerNotification({
+      customerId: user._id,
+      type: 'security',
+      title_km: 'មានការចូលគណនីពីឧបករណ៍ថ្មី',
+      title_en: 'New Device Sign-In Detected',
+      message_km: `គណនីរបស់អ្នកទើបចូលប្រើពី ${info.deviceLabel}`,
+      message_en: `Your account was signed in from ${info.deviceLabel}`,
+      link: '/account?tab=security'
+    });
+  }
+
+  return generateToken(user._id, sessionId);
 };
 
 /**
@@ -577,7 +669,7 @@ export const verifyCode = async (req, res) => {
     user.verificationCodeExpires = null;
     await user.save();
 
-    const token = generateToken(user._id);
+    const token = await issueCustomerSession(user, req);
 
     res.json({
       success: true,
@@ -725,7 +817,7 @@ export const customerLogin = async (req, res) => {
       });
     }
 
-    const token = generateToken(user._id);
+    const token = await issueCustomerSession(user, req);
 
     res.json({
       success: true,
@@ -1103,7 +1195,7 @@ export const googleAuth = async (req, res) => {
       console.log(`[Google Auth] Created new customer account for ${cleanEmail}`);
     }
 
-    const token = generateToken(user._id);
+    const token = await issueCustomerSession(user, req);
 
     return res.json({
       success: true,
@@ -1122,5 +1214,73 @@ export const googleAuth = async (req, res) => {
   } catch (error) {
     console.error('[Google Auth Error]', error);
     return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// ==========================================
+// 11. Customer Multi-Device Sessions (Gmail-style Your Devices)
+// ==========================================
+export const getCustomerSessions = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id).select('customerSessions');
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    const rawSessions = Array.isArray(user.customerSessions) ? user.customerSessions : [];
+    const sessions = rawSessions
+      .map((s) => ({
+        sessionId: s.sessionId,
+        deviceLabel: s.deviceLabel || `${s.os || 'Device'} • ${s.browser || 'Browser'}`,
+        deviceType: s.deviceType || 'desktop',
+        browser: s.browser || '',
+        os: s.os || '',
+        ip: s.ip || '',
+        createdAt: s.createdAt,
+        lastActiveAt: s.lastActiveAt || s.createdAt,
+        isCurrent: Boolean(req.sessionId && s.sessionId === req.sessionId)
+      }))
+      .sort((a, b) => {
+        if (a.isCurrent !== b.isCurrent) return a.isCurrent ? -1 : 1;
+        return new Date(b.lastActiveAt).getTime() - new Date(a.lastActiveAt).getTime();
+      });
+
+    res.json({
+      success: true,
+      count: sessions.length,
+      currentSessionId: req.sessionId || null,
+      data: sessions
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+export const revokeCustomerSession = async (req, res) => {
+  try {
+    const targetId = String(req.params.sessionId || '').trim();
+    const user = await User.findById(req.user._id).select('customerSessions');
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    if (targetId === 'others') {
+      user.customerSessions = (user.customerSessions || []).filter(
+        (s) => req.sessionId && s.sessionId === req.sessionId
+      );
+    } else {
+      user.customerSessions = (user.customerSessions || []).filter(
+        (s) => s.sessionId !== targetId
+      );
+    }
+    await user.save();
+
+    res.json({
+      success: true,
+      signedOutCurrent: Boolean(req.sessionId && targetId === req.sessionId),
+      remainingCount: user.customerSessions.length
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
   }
 };

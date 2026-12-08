@@ -14,7 +14,9 @@ import {
   getAdmins,
   forgotPassword,
   resetPassword,
-  googleAuth
+  googleAuth,
+  getCustomerSessions,
+  revokeCustomerSession
 } from '../controllers/authController.js';
 import { protect, protectAdmin } from '../middleware/authMiddleware.js';
 
@@ -48,9 +50,11 @@ router.get('/admins', protectAdmin, getAdmins);
 router.get('/admin/list', protectAdmin, getAdmins);
 router.get('/admin/customers', protectAdmin, getCustomers);
 
-// Customer Profile
+// Customer Profile & Active Devices (Sessions)
 router.get('/me', protect, getMe);
 router.put('/profile', protect, updateProfile);
+router.get('/customer/sessions', protect, getCustomerSessions);
+router.delete('/customer/sessions/:sessionId', protect, revokeCustomerSession);
 
 
 // Password Reset Endpoints

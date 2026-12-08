@@ -15,6 +15,7 @@ import authRoutes from './routes/authRoutes.js';
 import paymentRoutes from './routes/paymentRoutes.js';
 import categoryRoutes from './routes/categoryRoutes.js';
 import securityRoutes from './routes/securityRoutes.js';
+import notificationRoutes from './routes/notificationRoutes.js';
 import { ipBlockGuard, logSecurityEvent, syncBlockedIpCache } from './utils/securityLogger.js';
 
 // Seed Models
@@ -262,6 +263,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/categories', categoryRoutes);
 app.use('/api/security', securityRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 // Global Error Handler
 app.use((err, req, res, next) => {

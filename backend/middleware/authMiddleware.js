@@ -32,8 +32,26 @@ export const protect = async (req, res, next) => {
             message: 'Session signed out: Your Admin account was logged in on another device.'
           });
         }
+      } else if (decoded.sid) {
+        // Customer Multi-Device Session check: reject if this device was remotely signed out
+        const activeSess = (user.customerSessions || []).find((s) => s.sessionId === decoded.sid);
+        if (!activeSess) {
+          return res.status(401).json({
+            success: false,
+            sessionRevoked: true,
+            message: 'This device session has been signed out.'
+          });
+        }
+        const now = Date.now();
+        if (!activeSess.lastActiveAt || now - new Date(activeSess.lastActiveAt).getTime() > 60 * 1000) {
+          User.updateOne(
+            { _id: user._id, 'customerSessions.sessionId': decoded.sid },
+            { $set: { 'customerSessions.$.lastActiveAt': new Date(now) } }
+          ).catch(() => {});
+        }
       }
       req.user = user;
+      req.sessionId = decoded.sid || null;
       return next();
     } catch (error) {
       return res.status(401).json({ success: false, message: 'Not authorized, token failed' });

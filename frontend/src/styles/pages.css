@@ -2824,7 +2824,7 @@
 /* KPI Quick Stats Row */
 .account-stats-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: var(--space-md);
   margin-bottom: var(--space-xl);
 }
@@ -3021,8 +3021,8 @@
 .account-form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: var(--space-lg);
-  margin-bottom: var(--space-lg);
+  gap: var(--space-md) var(--space-lg);
+  margin-bottom: var(--space-md);
 }
 
 .account-input-wrap {
@@ -3044,10 +3044,13 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  min-height: 44px;
+  height: 44px;
+  box-sizing: border-box;
   background: var(--color-bg-subtle);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  padding: 10px 14px;
+  padding: 0 14px;
   transition: all var(--transition-fast);
 }
 

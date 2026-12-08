@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import {
   User,
   Package,
@@ -26,7 +26,10 @@ import {
   Truck,
   HelpCircle,
   Compass,
-  Flame
+  Flame,
+  Monitor,
+  Smartphone,
+  Tablet
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -40,10 +43,26 @@ export const Account = () => {
   const { customerUser, isCustomerLoggedIn, customerUpdateProfile, customerLogout, loading } = useAuth();
   const { addToCart } = useCart();
   const navigate = useNavigate();
+  const location = useLocation();
   const isKm = language === 'km';
 
-  // Navigation tab: 'profile' | 'orders' | 'address' | 'security'
-  const [activeTab, setActiveTab] = useState('profile');
+  // Navigation tab: 'profile' | 'orders' | 'security' (supports ?tab=security deep links from notifications)
+  const [activeTab, setActiveTab] = useState(() => {
+    try {
+      const tabParam = new URLSearchParams(window?.location?.search || '').get('tab');
+      if (['profile', 'orders', 'security'].includes(tabParam)) return tabParam;
+    } catch (_) {}
+    return 'profile';
+  });
+
+  useEffect(() => {
+    try {
+      const tabParam = new URLSearchParams(location.search).get('tab');
+      if (['profile', 'orders', 'security'].includes(tabParam)) {
+        setActiveTab(tabParam);
+      }
+    } catch (_) {}
+  }, [location.search]);
 
   // Profile Form state
   const [profileForm, setProfileForm] = useState({
@@ -62,6 +81,11 @@ export const Account = () => {
   const [orderSearch, setOrderSearch] = useState('');
   const [orderStatusFilter, setOrderStatusFilter] = useState('all');
 
+  // Active Devices / Sessions (Gmail-style Your Devices)
+  const [sessions, setSessions] = useState([]);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+  const [revokingSessionId, setRevokingSessionId] = useState('');
+
   useEffect(() => {
     if (!isCustomerLoggedIn) {
       navigate('/auth', { replace: true });
@@ -77,6 +101,53 @@ export const Account = () => {
       });
     }
   }, [customerUser]);
+
+  const fetchSessions = async () => {
+    setSessionsLoading(true);
+    try {
+      const res = await apiService.getCustomerSessions();
+      if (res.success && Array.isArray(res.data)) {
+        setSessions(res.data);
+      }
+    } catch (_) {}
+    setSessionsLoading(false);
+  };
+
+  useEffect(() => {
+    if (customerUser && activeTab === 'security') {
+      fetchSessions();
+    }
+  }, [customerUser, activeTab]);
+
+  const handleRevokeSession = async (sessionId, isCurrent = false) => {
+    setRevokingSessionId(sessionId);
+    try {
+      const res = await apiService.revokeCustomerSession(sessionId);
+      if (isCurrent) {
+        handleLogout();
+        return;
+      }
+      if (res.success) {
+        if (sessionId === 'others') {
+          setSessions((prev) => prev.filter((s) => s.isCurrent));
+        } else {
+          setSessions((prev) => prev.filter((s) => s.sessionId !== sessionId));
+        }
+      }
+    } catch (_) {}
+    setRevokingSessionId('');
+  };
+
+  const formatSessionTime = (iso) => {
+    if (!iso) return isKm ? 'កំពុងសកម្ម' : 'Active now';
+    const diffMs = Date.now() - new Date(iso).getTime();
+    const mins = Math.floor(diffMs / 60000);
+    if (mins < 2) return isKm ? 'សកម្មឥឡូវនេះ' : 'Active now';
+    if (mins < 60) return isKm ? `${mins} នាទីមុន` : `${mins}m ago`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return isKm ? `${hours} ម៉ោងមុន` : `${hours}h ago`;
+    return new Date(iso).toLocaleDateString(isKm ? 'km-KH' : 'en-US', { month: 'short', day: 'numeric' });
+  };
 
   // Load orders
   useEffect(() => {
@@ -128,6 +199,9 @@ export const Account = () => {
     .filter((o) => o.status !== 'cancelled')
     .reduce((sum, o) => sum + (Number(o.total) || 0), 0);
   const dualTotalSpent = formatDualCurrency(totalSpentUsd);
+
+  // VIP Member status: strictly unlocked when total valid spending reaches $5+
+  const isVipMember = totalSpentUsd >= 5;
 
   // Update Profile Submission
   const handleUpdateProfile = async (e) => {
@@ -336,22 +410,24 @@ export const Account = () => {
                     <ShieldCheck size={13} /> {isKm ? 'ផ្ទៀងផ្ទាត់រួច' : 'Verified'}
                   </span>
                 )}
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    backgroundColor: 'var(--color-secondary-subtle)',
-                    color: 'var(--color-secondary-dark)',
-                    fontSize: '0.75rem',
-                    fontWeight: 700,
-                    padding: '3px 8px',
-                    borderRadius: 'var(--radius-full)',
-                    border: '1px solid rgba(197, 155, 39, 0.3)'
-                  }}
-                >
-                  <Award size={13} /> {isKm ? 'សមាជិកភូមិយើង VIP' : 'VIP Member'}
-                </span>
+                {isVipMember && (
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      backgroundColor: 'var(--color-secondary-subtle)',
+                      color: 'var(--color-secondary-dark)',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      padding: '3px 8px',
+                      borderRadius: 'var(--radius-full)',
+                      border: '1px solid rgba(197, 155, 39, 0.3)'
+                    }}
+                  >
+                    <Award size={13} /> {isKm ? 'សមាជិកភូមិយើង VIP' : 'VIP Member'}
+                  </span>
+                )}
               </h1>
 
               <div className="account-hero__meta">
@@ -443,19 +519,6 @@ export const Account = () => {
               </div>
             </div>
           </div>
-
-          {/* Stat 4: Member Status */}
-          <div className="account-stat-card">
-            <div className="account-stat-icon" style={{ backgroundColor: '#dcfce7', color: '#16a34a' }}>
-              <Award size={22} />
-            </div>
-            <div className="account-stat-info">
-              <div className="stat-label">{isKm ? 'កម្រិតសមាជិក' : 'Membership'}</div>
-              <div className="stat-value" style={{ color: '#16a34a', fontSize: '1.02rem' }}>
-                {isKm ? 'VIP ភូមិយើង' : 'VIP Gold'}
-              </div>
-            </div>
-          </div>
         </div>
 
         {/* =========================================================================
@@ -489,18 +552,6 @@ export const Account = () => {
                 {totalOrders > 0 && (
                   <span className="account-nav-counter">{totalOrders}</span>
                 )}
-              </button>
-
-              <button
-                type="button"
-                className={`account-nav-btn ${activeTab === 'address' ? 'account-nav-btn--active' : ''}`}
-                onClick={() => setActiveTab('address')}
-              >
-                <div className="account-nav-btn__left">
-                  <MapPin size={18} />
-                  <span>{isKm ? 'អាសយដ្ឋានដឹកជញ្ជូន' : 'Delivery Address'}</span>
-                </div>
-                <ChevronRight size={16} opacity={0.6} />
               </button>
 
               <button
@@ -633,13 +684,15 @@ export const Account = () => {
                         />
                         <span
                           style={{
-                            fontSize: '0.72rem',
+                            fontSize: '0.7rem',
+                            lineHeight: 1.2,
                             backgroundColor: '#e2e8f0',
                             color: '#475569',
-                            padding: '2px 6px',
+                            padding: '2px 7px',
                             borderRadius: '4px',
                             fontWeight: 600,
-                            whiteSpace: 'nowrap'
+                            whiteSpace: 'nowrap',
+                            flexShrink: 0
                           }}
                         >
                           {customerUser.email?.endsWith('@phone.phumyeung.local') ? (isKm ? 'ទូរស័ព្ទ' : 'Phone') : (isKm ? 'ចម្បង' : 'Primary')}
@@ -669,19 +722,19 @@ export const Account = () => {
                       </span>
                     </div>
 
-                    {/* Primary Address */}
-                    <div className="account-input-wrap" style={{ gridColumn: 'span 2' }}>
+                    {/* Primary Address (Compact 2nd Row Right Column — matches Security card height) */}
+                    <div className="account-input-wrap">
                       <label>
                         <MapPin size={15} color="var(--color-primary)" />
                         <span>{isKm ? 'អាសយដ្ឋានដឹកជញ្ជូនចម្បង' : 'Default Delivery Address'}</span>
                       </label>
                       <div className="account-input-field">
-                        <textarea
-                          rows={3}
+                        <input
+                          type="text"
                           placeholder={
                             isKm
-                              ? 'ផ្ទះលេខ, ផ្លូវ, សង្កាត់, ខណ្ឌ, រាជធានីភ្នំពេញ (ចំណាំទីតាំង)...'
-                              : 'House No, Street, Sangkat, Khan, Phnom Penh (Landmark)...'
+                              ? 'ផ្ទះលេខ, ផ្លូវ, សង្កាត់, ខណ្ឌ, រាជធានីភ្នំពេញ...'
+                              : 'House No, Street, Sangkat, Khan, Phnom Penh...'
                           }
                           value={profileForm.address}
                           onChange={(e) => setProfileForm({ ...profileForm, address: e.target.value })}
@@ -689,14 +742,14 @@ export const Account = () => {
                       </div>
                       <span className="account-input-helper">
                         {isKm
-                          ? 'អាសយដ្ឋាននេះនឹងត្រូវបានបំពេញដោយស្វ័យប្រវត្តិនៅពេលកុម្ម៉ង់'
-                          : 'This will auto-fill your checkout address for easy ordering'}
+                          ? 'បំពេញដោយស្វ័យប្រវត្តិនៅពេលកុម្ម៉ង់'
+                          : 'Auto-filled at checkout for faster ordering'}
                       </span>
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', gap: '12px', marginTop: 'var(--space-md)' }}>
-                    <Button type="submit" variant="primary" disabled={loading} icon={<Check size={16} />}>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: 'var(--space-sm)' }}>
+                    <Button type="submit" variant="primary" size="sm" disabled={loading} icon={<Check size={15} />}>
                       {loading ? (isKm ? 'កំពុងរក្សាទុក...' : 'Saving...') : (isKm ? 'រក្សាទុកការផ្លាស់ប្តូរ' : 'Save Changes')}
                     </Button>
                   </div>
@@ -925,99 +978,7 @@ export const Account = () => {
             )}
 
             {/* =====================================================================
-                TAB 3: Saved Delivery Address
-               ===================================================================== */}
-            {activeTab === 'address' && (
-              <div>
-                <div className="account-header-box">
-                  <h2>
-                    <MapPin size={20} color="var(--color-primary)" />
-                    <span>{isKm ? 'អាសយដ្ឋានដឹកជញ្ជូន' : 'Saved Delivery Address'}</span>
-                  </h2>
-                  <p>
-                    {isKm
-                      ? 'អាសយដ្ឋានដឹកជញ្ជូនដែលបានកំណត់ទុក សម្រាប់ការកុម្ម៉ង់មុខម្ហូបបានលឿនរហ័ស។'
-                      : 'Primary delivery address used to deliver hot and fresh meals directly to you.'}
-                  </p>
-                </div>
-
-                <div
-                  style={{
-                    backgroundColor: 'var(--color-bg-subtle)',
-                    border: '1px solid var(--color-border)',
-                    borderRadius: 'var(--radius-lg)',
-                    padding: 'var(--space-xl)',
-                    marginBottom: 'var(--space-lg)'
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '16px' }}>
-                    <div
-                      style={{
-                        width: '48px',
-                        height: '48px',
-                        borderRadius: 'var(--radius-md)',
-                        backgroundColor: 'var(--color-primary-subtle)',
-                        color: 'var(--color-primary)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0
-                      }}
-                    >
-                      <MapPin size={24} />
-                    </div>
-
-                    <div style={{ flexGrow: 1 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-                        <strong style={{ fontSize: '1.05rem', color: 'var(--color-text-main)' }}>
-                          {isKm ? 'ទីតាំងដឹកជញ្ជូនចម្បង' : 'Primary Delivery Location'}
-                        </strong>
-                        <span
-                          style={{
-                            fontSize: '0.72rem',
-                            backgroundColor: '#dcfce7',
-                            color: '#15803d',
-                            fontWeight: 700,
-                            padding: '2px 8px',
-                            borderRadius: 'var(--radius-full)'
-                          }}
-                        >
-                          {isKm ? 'បានកំណត់' : 'Active'}
-                        </span>
-                      </div>
-
-                      <p style={{ fontSize: '0.94rem', color: 'var(--color-text-main)', lineHeight: 1.6, marginBottom: '10px' }}>
-                        {profileForm.address || (
-                          <em style={{ color: 'var(--color-text-light)' }}>
-                            {isKm
-                              ? 'មិនទាន់បានបញ្ចូលអាសយដ្ឋាននៅឡើយទេ សូមចុចប៊ូតុងខាងក្រោមដើម្បីកំណត់។'
-                              : 'No address saved yet. Please set your address for quicker checkout.'}
-                          </em>
-                        )}
-                      </p>
-
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                          <Compass size={14} color="var(--color-secondary)" />
-                          <span>{isKm ? 'សេវាកម្មដឹកជញ្ជូនភ្នំពេញ (៣០-៤៥ នាទី)' : 'Phnom Penh Delivery Coverage (30-45 mins)'}</span>
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <Button
-                  variant="outline"
-                  onClick={() => setActiveTab('profile')}
-                  icon={<User size={15} />}
-                >
-                  {isKm ? 'កែប្រែអាសយដ្ឋានក្នុងព័ត៌មានគណនី' : 'Edit in Profile Settings'}
-                </Button>
-              </div>
-            )}
-
-            {/* =====================================================================
-                TAB 4: Account Security
+                TAB 3: Account Security
                ===================================================================== */}
             {activeTab === 'security' && (
               <div>
@@ -1028,113 +989,226 @@ export const Account = () => {
                   </h2>
                   <p>
                     {isKm
-                      ? 'ពិនិត្យមើលស្ថានភាពសុវត្ថិភាពគណនី និងការផ្ទៀងផ្ទាត់ OTP របស់អ្នក។'
-                      : 'Overview of account protection, verification status, and login session.'}
+                      ? 'ពិនិត្យមើល និងគ្រប់គ្រងឧបករណ៍ដែលកំពុងចូលប្រើគណនីរបស់អ្នក។'
+                      : 'Review and manage all devices currently signed in to your account.'}
                   </p>
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)' }}>
-                  {/* Security Item 1: Email Verification */}
+
+                  {/* Security Item 2: Gmail-Style Active Devices / Sessions */}
                   <div
                     style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: 'var(--space-lg)',
                       border: '1px solid var(--color-border)',
                       borderRadius: 'var(--radius-lg)',
-                      backgroundColor: '#ffffff'
+                      backgroundColor: '#ffffff',
+                      overflow: 'hidden'
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                      <div
-                        style={{
-                          width: '40px',
-                          height: '40px',
-                          borderRadius: '50%',
-                          backgroundColor: '#dcfce7',
-                          color: '#16a34a',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center'
-                        }}
-                      >
-                        <ShieldCheck size={22} />
-                      </div>
-                      <div>
-                        <strong style={{ fontSize: '0.95rem', color: 'var(--color-text-main)' }}>
-                          {customerUser.email?.endsWith('@phone.phumyeung.local')
-                            ? (isKm ? 'គណនីទូរស័ព្ទសុវត្ថិភាព' : 'Verified Phone Account')
-                            : (isKm ? 'ការផ្ទៀងផ្ទាត់អ៊ីមែល' : 'Email Verification')}
-                        </strong>
-                        <div style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>
-                          {customerUser.email?.endsWith('@phone.phumyeung.local')
-                            ? customerUser.phone
-                            : customerUser.email}
-                        </div>
-                      </div>
-                    </div>
-
-                    <span
+                    {/* Header Bar */}
+                    <div
                       style={{
-                        backgroundColor: '#dcfce7',
-                        color: '#15803d',
-                        fontSize: '0.78rem',
-                        fontWeight: 700,
-                        padding: '4px 10px',
-                        borderRadius: 'var(--radius-full)'
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        gap: '10px',
+                        padding: 'var(--space-md) var(--space-lg)',
+                        borderBottom: '1px solid var(--color-border)',
+                        backgroundColor: '#fafafa'
                       }}
                     >
-                      ✓ {isKm ? 'បានផ្ទៀងផ្ទាត់' : 'Verified'}
-                    </span>
-                  </div>
-
-                  {/* Security Item 2: Session & Logout */}
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: 'var(--space-lg)',
-                      border: '1px solid var(--color-border)',
-                      borderRadius: 'var(--radius-lg)',
-                      backgroundColor: '#ffffff'
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                      <div
-                        style={{
-                          width: '40px',
-                          height: '40px',
-                          borderRadius: '50%',
-                          backgroundColor: 'var(--color-primary-subtle)',
-                          color: 'var(--color-primary)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center'
-                        }}
-                      >
-                        <LogOut size={20} />
-                      </div>
-                      <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <Monitor size={18} color="var(--color-primary)" />
                         <strong style={{ fontSize: '0.95rem', color: 'var(--color-text-main)' }}>
-                          {isKm ? 'សម័យប្រជុំគណនី (Active Session)' : 'Active Login Session'}
+                          {isKm ? 'ឧបករណ៍ដែលបានចូលប្រើគណនី' : 'Your Signed-In Devices'}
                         </strong>
-                        <div style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>
-                          {isKm ? 'កំពុងដំណើរការលើកម្មវិធីរុករកនេះ' : 'Currently signed in on this device'}
-                        </div>
+                        <span
+                          style={{
+                            fontSize: '0.74rem',
+                            fontWeight: 700,
+                            backgroundColor: 'var(--color-primary-subtle)',
+                            color: 'var(--color-primary)',
+                            padding: '2px 9px',
+                            borderRadius: 'var(--radius-full)'
+                          }}
+                        >
+                          {sessions.length || 1} {isKm ? 'ឧបករណ៍' : (sessions.length === 1 ? 'session' : 'sessions')}
+                        </span>
                       </div>
+
+                      {sessions.length > 1 && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={revokingSessionId === 'others'}
+                          onClick={() => handleRevokeSession('others', false)}
+                          icon={<LogOut size={13} />}
+                          style={{ color: 'var(--color-danger)', borderColor: 'rgba(198, 40, 40, 0.3)', fontSize: '0.78rem' }}
+                        >
+                          {isKm ? 'ចាកចេញពីឧបករណ៍ផ្សេងទាំងអស់' : 'Sign out all other devices'}
+                        </Button>
+                      )}
                     </div>
 
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={handleLogout}
-                      icon={<LogOut size={14} />}
-                      style={{ color: 'var(--color-danger)', borderColor: 'rgba(198, 40, 40, 0.3)' }}
-                    >
-                      {isKm ? 'ចាកចេញពីគណនី' : 'Sign Out'}
-                    </Button>
+                    {/* Device Rows */}
+                    {sessionsLoading && sessions.length === 0 ? (
+                      <div style={{ padding: 'var(--space-lg)', fontSize: '0.86rem', color: 'var(--color-text-muted)', textAlign: 'center' }}>
+                        {isKm ? 'កំពុងពិនិត្យឧបករណ៍ដែលបានចូលប្រើ...' : 'Loading active devices...'}
+                      </div>
+                    ) : sessions.length === 0 ? (
+                      /* Clean fallback for legacy tokens without sid yet */
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '12px',
+                          padding: 'var(--space-md) var(--space-lg)'
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                          <div
+                            style={{
+                              width: '40px',
+                              height: '40px',
+                              borderRadius: '10px',
+                              backgroundColor: '#f1f5f9',
+                              color: '#334155',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0
+                            }}
+                          >
+                            {/Mobi|Android|iPhone/i.test(navigator?.userAgent || '') ? <Smartphone size={20} /> : <Monitor size={20} />}
+                          </div>
+                          <div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                              <strong style={{ fontSize: '0.92rem', color: 'var(--color-text-main)' }}>
+                                {/iPhone/i.test(navigator?.userAgent || '')
+                                  ? 'iPhone (iOS)'
+                                  : /Android/i.test(navigator?.userAgent || '')
+                                    ? 'Android Mobile'
+                                    : /Mac/i.test(navigator?.userAgent || '')
+                                      ? 'macOS'
+                                      : 'Windows PC'}
+                              </strong>
+                              <span
+                                style={{
+                                  fontSize: '0.7rem',
+                                  fontWeight: 700,
+                                  backgroundColor: '#dcfce7',
+                                  color: '#15803d',
+                                  padding: '2px 8px',
+                                  borderRadius: 'var(--radius-full)'
+                                }}
+                              >
+                                ✓ {isKm ? 'ឧបករណ៍នេះ' : 'This device'}
+                              </span>
+                            </div>
+                            <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', marginTop: '2px' }}>
+                              {isKm ? 'សកម្មឥឡូវនេះ' : 'Active now'}
+                            </div>
+                          </div>
+                        </div>
+
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={handleLogout}
+                          icon={<LogOut size={14} />}
+                          style={{ color: 'var(--color-danger)', borderColor: 'rgba(198, 40, 40, 0.3)' }}
+                        >
+                          {isKm ? 'ចាកចេញ' : 'Sign out'}
+                        </Button>
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column' }}>
+                        {sessions.map((sess, idx) => {
+                          const IconComp =
+                            sess.deviceType === 'mobile'
+                              ? Smartphone
+                              : sess.deviceType === 'tablet'
+                                ? Tablet
+                                : Monitor;
+                          return (
+                            <div
+                              key={sess.sessionId}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: '12px',
+                                padding: 'var(--space-md) var(--space-lg)',
+                                borderTop: idx > 0 ? '1px solid var(--color-border)' : 'none',
+                                backgroundColor: sess.isCurrent ? 'rgba(22, 163, 74, 0.025)' : '#ffffff'
+                              }}
+                            >
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
+                                <div
+                                  style={{
+                                    width: '40px',
+                                    height: '40px',
+                                    borderRadius: '10px',
+                                    backgroundColor: sess.isCurrent ? '#dcfce7' : '#f1f5f9',
+                                    color: sess.isCurrent ? '#15803d' : '#475569',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    flexShrink: 0
+                                  }}
+                                >
+                                  <IconComp size={20} />
+                                </div>
+                                <div style={{ minWidth: 0 }}>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                    <strong style={{ fontSize: '0.92rem', color: 'var(--color-text-main)' }}>
+                                      {sess.deviceLabel}
+                                    </strong>
+                                    {sess.isCurrent && (
+                                      <span
+                                        style={{
+                                          fontSize: '0.7rem',
+                                          fontWeight: 700,
+                                          backgroundColor: '#dcfce7',
+                                          color: '#15803d',
+                                          padding: '2px 8px',
+                                          borderRadius: 'var(--radius-full)'
+                                        }}
+                                      >
+                                        ✓ {isKm ? 'ឧបករណ៍នេះ' : 'This device'}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', marginTop: '2px' }}>
+                                    {sess.ip ? `IP: ${sess.ip} • ` : ''}
+                                    {formatSessionTime(sess.lastActiveAt)}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={revokingSessionId === sess.sessionId}
+                                onClick={() => handleRevokeSession(sess.sessionId, sess.isCurrent)}
+                                icon={<LogOut size={13} />}
+                                style={{
+                                  color: 'var(--color-danger)',
+                                  borderColor: 'rgba(198, 40, 40, 0.3)',
+                                  flexShrink: 0
+                                }}
+                              >
+                                {revokingSessionId === sess.sessionId
+                                  ? '...'
+                                  : (isKm ? 'ចាកចេញ' : 'Sign out')}
+                              </Button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
