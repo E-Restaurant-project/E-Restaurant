@@ -25,8 +25,7 @@ import {
   Search,
   Truck,
   HelpCircle,
-  Compass,
-  Flame
+  Compass
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -168,7 +167,6 @@ export const Account = () => {
             category: item.category || 'specials'
           },
           item.quantity || 1,
-          item.spiceLevel || null,
           item.notes || ''
         );
       });
@@ -861,9 +859,6 @@ export const Account = () => {
                               <span key={idx} className="account-order-chip">
                                 <strong>{isKm ? (item.nameKm || item.name) : (item.nameEn || item.name)}</strong>
                                 <span style={{ color: 'var(--color-primary)', fontWeight: 700 }}>×{item.quantity}</span>
-                                {item.spiceLevel && item.spiceLevel !== 'none' && (
-                                  <Flame size={12} color="#dc2626" />
-                                )}
                               </span>
                             ))}
                           </div>

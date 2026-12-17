@@ -58,12 +58,13 @@ export const generateBakongKHQR = async (req, res) => {
     const qrString = result.data.qr;
     const md5Hash = result.data.md5;
 
-    // Generate high-res QR code base64 image data url
+    // Generate high-res QR code base64 image data url with High error correction for center KHQR emblem
     const qrImage = await QRCode.toDataURL(qrString, {
-      width: 320,
+      width: 360,
       margin: 2,
+      errorCorrectionLevel: 'H',
       color: {
-        dark: '#111827',
+        dark: '#000000',
         light: '#ffffff'
       }
     });

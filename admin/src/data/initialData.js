@@ -9,8 +9,8 @@ export const INITIAL_ORDERS = [
     address: 'ផ្ទះលេខ ១២, ផ្លូវ ២៧១, ភ្នំពេញ',
     paymentMethod: 'khqr',
     items: [
-      { id: 'dish-1', name_km: 'អាម៉ុកត្រីរ៉ស់បុរាណ', name_en: 'Traditional Fish Amok', price: 6.50, quantity: 2, spice_level: 'mild' },
-      { id: 'dish-11', name_km: 'តែក្រូចឆ្មាទឹកឃ្មុំព្រៃ និងស្លឹកគ្រៃ', name_en: 'Lemongrass Wild Honey Iced Tea', price: 2.50, quantity: 2, spice_level: 'none' }
+      { id: 'dish-1', name_km: 'អាម៉ុកត្រីរ៉ស់បុរាណ', name_en: 'Traditional Fish Amok', price: 6.50, quantity: 2 },
+      { id: 'dish-11', name_km: 'តែក្រូចឆ្មាទឹកឃ្មុំព្រៃ និងស្លឹកគ្រៃ', name_en: 'Lemongrass Wild Honey Iced Tea', price: 2.50, quantity: 2 }
     ],
     subtotal: 18.00,
     deliveryFee: 1.50,
@@ -28,8 +28,8 @@ export const INITIAL_ORDERS = [
     tableNumber: 'T-04',
     paymentMethod: 'cod',
     items: [
-      { id: 'dish-2', name_km: 'ឡុកឡាក់សាច់គោបាត់ដំបង', name_en: 'Battambang Beef Lok Lak', price: 7.00, quantity: 1, spice_level: 'medium' },
-      { id: 'dish-4', name_km: 'ក្តាមថ្មឆាម្រេចខ្ចីកំពត', name_en: 'Kep Crab with Fresh Kampot Pepper', price: 12.00, quantity: 1, spice_level: 'hot' }
+      { id: 'dish-2', name_km: 'ឡុកឡាក់សាច់គោបាត់ដំបង', name_en: 'Battambang Beef Lok Lak', price: 7.00, quantity: 1 },
+      { id: 'dish-4', name_km: 'ក្តាមថ្មឆាម្រេចខ្ចីកំពត', name_en: 'Kep Crab with Fresh Kampot Pepper', price: 12.00, quantity: 1 }
     ],
     subtotal: 19.00,
     deliveryFee: 0,
@@ -47,7 +47,7 @@ export const INITIAL_ORDERS = [
     pickupTime: '13:45',
     paymentMethod: 'khqr',
     items: [
-      { id: 'dish-9', name_km: 'បង្អែមបាយដំណើបស្វាយខ្ទិះដូង', name_en: 'Mango Sticky Rice with Coconut Glaze', price: 3.50, quantity: 2, spice_level: 'none' }
+      { id: 'dish-9', name_km: 'បង្អែមបាយដំណើបស្វាយខ្ទិះដូង', name_en: 'Mango Sticky Rice with Coconut Glaze', price: 3.50, quantity: 2 }
     ],
     subtotal: 7.00,
     deliveryFee: 0,

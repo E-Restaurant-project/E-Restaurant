@@ -2,7 +2,6 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { API_CONFIG } from '../config/api';
 import { apiService } from '../services/api';
 import { useRestaurant } from './RestaurantContext';
-import { isNonSpicyCategory } from '../data/menu';
 
 const CartContext = createContext(null);
 
@@ -33,16 +32,12 @@ export const CartProvider = ({ children }) => {
     localStorage.setItem(API_CONFIG.STORAGE_KEYS.CART, JSON.stringify(items));
   }, [items]);
 
-  const addToCart = (dish, quantity = 1, spiceLevel = null, notes = '') => {
+  const addToCart = (dish, quantity = 1, notes = '') => {
     triggerCartBounce();
-    const isNonSpicy = isNonSpicyCategory(dish) || dish?.spice_level === 'none';
-    const resolvedSpice = isNonSpicy || !spiceLevel || spiceLevel === 'none'
-      ? null
-      : spiceLevel;
 
     setItems((prev) => {
       const existingIndex = prev.findIndex(
-        (item) => item.dishId === dish.id && item.spiceLevel === resolvedSpice && item.notes === notes
+        (item) => item.dishId === dish.id && item.notes === notes
       );
 
       if (existingIndex > -1) {
@@ -60,7 +55,6 @@ export const CartProvider = ({ children }) => {
         price: Number(dish.price),
         image: dish.image,
         quantity,
-        spiceLevel: resolvedSpice,
         notes: notes || ''
       };
       return [...prev, newItem];

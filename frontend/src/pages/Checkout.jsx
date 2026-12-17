@@ -1015,114 +1015,168 @@ export const Checkout = () => {
         headerPadding="10px 16px"
         bodyPadding="0"
       >
-        <div style={{ textAlign: 'center' }}>
-          {/* Official Red KHQR Header - Compact & Brand Clean (No Bakong ID) */}
-          <div style={{
-            background: 'linear-gradient(135deg, #E11938 0%, #B91C1C 100%)',
-            padding: '0.75rem 1rem 0.65rem 1rem',
-            color: '#ffffff',
-            borderRadius: '12px 12px 0 0'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-              <img
-                src="/phum_yeung_logo.jpg"
-                alt="Phum Yeung"
-                style={{
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '50%',
-                  objectFit: 'cover',
-                  border: '1.5px solid rgba(255,255,255,0.85)',
-                  boxShadow: '0 2px 6px rgba(0,0,0,0.2)'
-                }}
-              />
-              <span style={{ fontSize: '0.96rem', fontWeight: 800, color: '#ffffff', letterSpacing: '0.2px' }}>
-                Phum Yeung Restaurant
-              </span>
-              <div style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                backgroundColor: 'rgba(255, 255, 255, 0.22)',
-                padding: '2px 8px',
-                borderRadius: '12px',
-                fontSize: '0.68rem',
-                fontWeight: 800,
-                letterSpacing: '0.5px'
-              }}>
-                <span style={{ color: '#ffffff' }}>KHQR</span>
-              </div>
+        <div style={{ textAlign: 'center', padding: '0.85rem 1rem 1rem 1rem' }}>
+          {khqrLoading ? (
+            <div style={{ padding: '44px 20px', color: 'var(--color-text-muted)' }}>
+              <RefreshCw size={26} style={{ animation: 'spin 1.5s linear infinite', margin: '0 auto 10px' }} />
+              <p style={{ fontWeight: 600, fontSize: '0.9rem' }}>{t('common.loading')} Bakong KHQR...</p>
             </div>
-          </div>
+          ) : khqrData?.qrImage ? (
+            <div>
+              {/* Official KHQR Card Design */}
+              <div style={{
+                background: '#ffffff',
+                borderRadius: '16px',
+                border: '1px solid #E2E8F0',
+                boxShadow: '0 8px 24px rgba(15, 23, 42, 0.08)',
+                overflow: 'hidden',
+                maxWidth: '295px',
+                margin: '0 auto'
+              }}>
+                {/* Red KHQR Banner Header */}
+                <div style={{
+                  backgroundColor: '#E1232E',
+                  padding: '11px 16px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}>
+                  {/* Official Stylized KHQR Wordmark SVG */}
+                  <svg width="86" height="22" viewBox="0 0 110 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="KHQR">
+                    {/* K */}
+                    <path d="M12 4V24M12 14L23 4M16 10.5L24 24" stroke="#FFFFFF" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+                    {/* H */}
+                    <path d="M31 4V24M43 4V24M31 14H43" stroke="#FFFFFF" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+                    {/* Stylized QR Q */}
+                    <rect x="52" y="5" width="18" height="18" rx="2.5" stroke="#FFFFFF" strokeWidth="3" />
+                    <rect x="57.5" y="10.5" width="7" height="7" rx="1" fill="#FFFFFF" />
+                    <path d="M67 20L73 25" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" />
+                    {/* Stylized R */}
+                    <path d="M81 24V5H91C94.5 5 97 7.2 97 10.5C97 13.8 94.5 16 91 16H81M88 16L97.5 24" stroke="#FFFFFF" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </div>
 
-          <div style={{ padding: '0.75rem 1rem 1rem 1rem' }}>
-            {khqrLoading ? (
-              <div style={{ padding: '36px 20px', color: 'var(--color-text-muted)' }}>
-                <RefreshCw size={26} style={{ animation: 'spin 1.5s linear infinite', margin: '0 auto 10px' }} />
-                <p style={{ fontWeight: 600, fontSize: '0.9rem' }}>{t('common.loading')} Bakong KHQR...</p>
-              </div>
-            ) : khqrData?.qrImage ? (
-              <div>
-                {/* QR Code Container - Compact & Crisp */}
+                {/* Angled Red Corner Flap + Merchant Info */}
+                <div style={{ position: 'relative', textAlign: 'left', padding: '14px 20px 12px 20px' }}>
+                  <div style={{
+                    position: 'absolute',
+                    top: 0,
+                    right: 0,
+                    width: 0,
+                    height: 0,
+                    borderTop: '20px solid #E1232E',
+                    borderLeft: '20px solid transparent'
+                  }} />
+                  <div style={{
+                    fontSize: '0.88rem',
+                    fontWeight: 600,
+                    color: '#1E293B',
+                    letterSpacing: '0.4px',
+                    textTransform: 'uppercase',
+                    paddingRight: '18px'
+                  }}>
+                    {khqrData.merchantName || 'PHUM YEUNG RESTAURANT'}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginTop: '3px', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '1.28rem', fontWeight: 800, color: '#0F172A', letterSpacing: '-0.3px' }}>
+                      {khqrData.amount?.toLocaleString()} ៛
+                    </span>
+                    <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#64748B' }}>
+                      ≈ {dualTotal.usd} USD
+                    </span>
+                  </div>
+                </div>
+
+                {/* Dashed Horizontal Divider */}
+                <div style={{ borderTop: '1.5px dashed #CBD5E1', margin: '0' }} />
+
+                {/* QR Code Body with Centered Bakong KHQR Red Emblem */}
                 <div style={{
                   position: 'relative',
-                  background: '#ffffff',
-                  padding: '8px',
-                  borderRadius: '12px',
-                  display: 'inline-block',
-                  maxWidth: '175px',
-                  width: '100%',
-                  boxShadow: '0 4px 16px rgba(0,0,0,0.06)',
-                  border: '1px solid #E5E7EB',
-                  overflow: 'hidden'
+                  padding: '16px 20px 18px 20px',
+                  backgroundColor: '#FFFFFF'
                 }}>
-                  <img
-                    src={khqrData.qrImage}
-                    alt="Bakong KHQR"
-                    style={{
-                      width: '100%',
-                      maxWidth: '160px',
-                      height: 'auto',
-                      aspectRatio: '1 / 1',
-                      display: 'block',
-                      margin: '0 auto',
-                      filter: khqrTimeLeft <= 0 && !khqrPaid ? 'blur(4px) grayscale(90%)' : 'none',
-                      transition: 'filter 0.3s ease'
-                    }}
-                  />
-                  {khqrTimeLeft <= 0 && !khqrPaid && (
+                  <div style={{ position: 'relative', width: '100%', maxWidth: '205px', margin: '0 auto' }}>
+                    <img
+                      src={khqrData.qrImage}
+                      alt="Bakong KHQR"
+                      style={{
+                        width: '100%',
+                        height: 'auto',
+                        aspectRatio: '1 / 1',
+                        display: 'block',
+                        filter: khqrTimeLeft <= 0 && !khqrPaid ? 'blur(4px) grayscale(90%)' : 'none',
+                        transition: 'filter 0.3s ease'
+                      }}
+                    />
+
+                    {/* Official Center Red KHQR Emblem */}
                     <div style={{
                       position: 'absolute',
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      backgroundColor: 'rgba(255, 255, 255, 0.94)',
+                      top: '50%',
+                      left: '50%',
+                      transform: 'translate(-50%, -50%)',
+                      width: '38px',
+                      height: '38px',
+                      borderRadius: '50%',
+                      backgroundColor: '#FFFFFF',
+                      padding: '2.5px',
+                      boxShadow: '0 2px 6px rgba(0, 0, 0, 0.16)',
                       display: 'flex',
-                      flexDirection: 'column',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      padding: '12px',
-                      textAlign: 'center'
+                      pointerEvents: 'none'
                     }}>
-                      <AlertCircle size={32} color="#DC2626" style={{ marginBottom: '4px' }} />
-                      <strong style={{ color: '#DC2626', fontSize: '0.88rem', fontWeight: 700 }}>កូដ QR ផុតកំណត់ហើយ</strong>
-                      <span style={{ fontSize: '0.72rem', color: '#6B7280', marginTop: '1px' }}>QR Code Expired</span>
+                      <div style={{
+                        width: '100%',
+                        height: '100%',
+                        borderRadius: '50%',
+                        backgroundColor: '#E1232E',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center'
+                      }}>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                          <path
+                            d="M12 2.5L14.6 5.4L18.5 5.5L18.6 9.4L21.5 12L18.6 14.6L18.5 18.5L14.6 18.6L12 21.5L9.4 18.6L5.5 18.5L5.4 14.6L2.5 12L5.4 9.4L5.5 5.5L9.4 5.4L12 2.5Z"
+                            stroke="#FFFFFF"
+                            strokeWidth="1.6"
+                            strokeLinejoin="round"
+                          />
+                          <path
+                            d="M14.3 9.4C13.7 8.8 12.9 8.5 12 8.5C10.1 8.5 8.7 10 8.7 12C8.7 14 10.1 15.5 12 15.5C12.9 15.5 13.7 15.2 14.3 14.6"
+                            stroke="#FFFFFF"
+                            strokeWidth="1.8"
+                            strokeLinecap="round"
+                          />
+                        </svg>
+                      </div>
                     </div>
-                  )}
-                </div>
 
-                {/* Amount */}
-                <div style={{ marginTop: '0.4rem' }}>
-                  <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#111827', letterSpacing: '-0.3px', lineHeight: 1.2 }}>
-                    {khqrData.amount?.toLocaleString()} ៛
-                  </div>
-                  <div style={{ fontSize: '0.82rem', fontWeight: 600, color: '#6B7280', marginTop: '1px' }}>
-                    ≈ {dualTotal.usd} USD
+                    {khqrTimeLeft <= 0 && !khqrPaid && (
+                      <div style={{
+                        position: 'absolute',
+                        inset: 0,
+                        backgroundColor: 'rgba(255, 255, 255, 0.94)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '12px',
+                        textAlign: 'center',
+                        borderRadius: '8px'
+                      }}>
+                        <AlertCircle size={32} color="#DC2626" style={{ marginBottom: '4px' }} />
+                        <strong style={{ color: '#DC2626', fontSize: '0.88rem', fontWeight: 700 }}>កូដ QR ផុតកំណត់ហើយ</strong>
+                        <span style={{ fontSize: '0.72rem', color: '#6B7280', marginTop: '1px' }}>QR Code Expired</span>
+                      </div>
+                    )}
                   </div>
                 </div>
+              </div>
 
-                {/* Status & Countdown Timer */}
-                <div style={{ marginTop: '0.35rem' }}>
+              {/* Status & Countdown Timer */}
+              <div style={{ marginTop: '0.65rem' }}>
                   {khqrPaid ? (
                     <div style={{
                       padding: '8px 12px',
@@ -1361,7 +1415,6 @@ export const Checkout = () => {
                 </Button>
               </div>
             )}
-          </div>
         </div>
       </Modal>
     </div>

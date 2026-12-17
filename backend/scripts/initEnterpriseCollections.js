@@ -71,7 +71,6 @@ async function initCollections() {
           name_en: dish.name_en,
           price: dish.price,
           price_khr: dish.price_khr || Math.max(100, Math.round(Number(dish.price) * 4100)),
-          spice_level: dish.spice_level || 'none',
           image: dish.image
         });
         console.log(`[+] Created Product: ${dish.name_en}`);

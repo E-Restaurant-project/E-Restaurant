@@ -17,8 +17,6 @@ export const MenuFilter = ({
   onSearchChange,
   activeCategory,
   onCategoryChange,
-  spiceFilter,
-  onSpiceChange,
   sortBy,
   onSortChange
 }) => {
@@ -110,24 +108,8 @@ export const MenuFilter = ({
           )}
         </div>
 
-        {/* Filter Controls (Spice & Sort) in unified flex row */}
+        {/* Filter Controls (Sort) in unified flex row */}
         <div className="menu-filter__dropdowns">
-          {/* Spice Filter */}
-          <div className="menu-filter__dropdown-item">
-            <CustomSelect
-              options={[
-                { id: 'all', label: isKm ? 'កម្រិតហិរទាំងអស់' : 'All Spice Levels' },
-                { id: 'none', label: isKm ? 'មិនហិរ' : 'Non-Spicy' },
-                { id: 'mild', label: isKm ? 'ហិរតិចៗ' : 'Mild' },
-                { id: 'medium', label: isKm ? 'ហិរមធ្យម' : 'Medium' },
-                { id: 'hot', label: isKm ? 'ហិរខ្លាំង' : 'Hot' }
-              ]}
-              value={spiceFilter}
-              onChange={onSpiceChange}
-              placeholder={isKm ? 'កម្រិតហិរទាំងអស់' : 'All Spice Levels'}
-            />
-          </div>
-
           {/* Sort Filter */}
           <div className="menu-filter__dropdown-item">
             <CustomSelect

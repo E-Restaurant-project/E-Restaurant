@@ -15,7 +15,6 @@ export const Menu = () => {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState(searchParams.get('category') || 'all');
-  const [spiceFilter, setSpiceFilter] = useState('all');
   const [sortBy, setSortBy] = useState('featured');
   const [showScrollTop, setShowScrollTop] = useState(false);
 
@@ -48,11 +47,6 @@ export const Menu = () => {
           }
         }
 
-        // Spice filter
-        if (spiceFilter !== 'all' && dish.spice_level !== spiceFilter) {
-          return false;
-        }
-
         // Search filter (searches in both Khmer and English names and descriptions)
         if (searchQuery.trim()) {
           const q = searchQuery.toLowerCase().trim();
@@ -71,7 +65,7 @@ export const Menu = () => {
         if (!a.featured && b.featured) return 1;
         return (b.rating || 0) - (a.rating || 0);
       });
-  }, [dishes, activeCategory, spiceFilter, searchQuery, sortBy]);
+  }, [dishes, activeCategory, searchQuery, sortBy]);
 
   const handleCategoryChange = (catId) => {
     setActiveCategory(catId);
@@ -86,7 +80,6 @@ export const Menu = () => {
   const handleResetFilters = () => {
     setSearchQuery('');
     setActiveCategory('all');
-    setSpiceFilter('all');
     setSortBy('featured');
     setSearchParams({});
   };
@@ -103,8 +96,6 @@ export const Menu = () => {
             onSearchChange={setSearchQuery}
             activeCategory={activeCategory}
             onCategoryChange={handleCategoryChange}
-            spiceFilter={spiceFilter}
-            onSpiceChange={setSpiceFilter}
             sortBy={sortBy}
             onSortChange={setSortBy}
           />
@@ -136,18 +127,9 @@ export const Menu = () => {
                 </button>
               </span>
             )}
-
-            {spiceFilter !== 'all' && (
-              <span className="filter-chip">
-                {t(`menu.spice_${spiceFilter}`) || spiceFilter}
-                <button type="button" onClick={() => setSpiceFilter('all')} aria-label="Clear spice">
-                  <X size={12} />
-                </button>
-              </span>
-            )}
           </div>
 
-          {(searchQuery || activeCategory !== 'all' || spiceFilter !== 'all') && (
+          {(searchQuery || activeCategory !== 'all') && (
             <Button variant="ghost" size="sm" onClick={handleResetFilters} icon={<RotateCcw size={14} />}>
               {t('menu.reset_filter')}
             </Button>

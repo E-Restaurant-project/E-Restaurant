@@ -69,12 +69,6 @@
     "category_beverages": "All Beverages",
     "category_beer_wine": "Beer & Red Wine",
     "category_snacks_bari": "Bari & Cigarettes",
-    "filter_spice": "Spice Level",
-    "all_spices": "All Levels",
-    "spice_none": "Non-Spicy",
-    "spice_mild": "Mild",
-    "spice_medium": "Medium",
-    "spice_hot": "Khmer Spicy",
     "sort_by": "Sort By",
     "sort_featured": "Most Popular",
     "sort_price_low": "Price: Low to High",
@@ -89,7 +83,6 @@
   "detail": {
     "back_to_menu": "Back to Menu",
     "ingredients": "Key Ingredients",
-    "spice_level": "Preferred Spice Level",
     "special_notes": "Special Instructions for Kitchen",
     "notes_placeholder": "e.g., No MSG, less salt, extra lime...",
     "quantity": "Quantity",
@@ -255,7 +248,6 @@
     "dish_price": "Price ($)",
     "dish_category": "Category",
     "dish_image": "Image URL",
-    "dish_spice": "Spice Level",
     "dish_featured": "Mark as Popular",
     "save": "Save Changes",
     "cancel": "Cancel",
@@ -371,12 +363,5 @@
     "not_found_title": "Page Not Found (404)",
     "not_found_desc": "The page you are looking for may have been moved, deleted, or does not exist.",
     "back_home": "Back to Home"
-  },
-  "filter": {
-    "all_spice": "All Spice Levels",
-    "not_spicy": "Non-Spicy",
-    "mild": "Mild",
-    "medium": "Medium",
-    "hot": "Hot"
   }
 }
