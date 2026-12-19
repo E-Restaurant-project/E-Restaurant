@@ -3,7 +3,6 @@ import { Trash2, Plus, Minus } from 'lucide-react';
 import { useLanguage } from '../../hooks/useLanguage';
 import { useCart } from '../../hooks/useCart';
 import { getImageUrl } from '../../config/api';
-import { isNonSpicyCategory } from '../../data/menu';
 
 export const CartItem = ({ item }) => {
   const { language, formatCurrency, t } = useLanguage();
@@ -52,9 +51,6 @@ export const CartItem = ({ item }) => {
               </>
             )}
           </div>
-          {item.spiceLevel && item.spiceLevel !== 'none' && !isNonSpicyCategory(item) && (
-            <span> • {t('detail.spice_level')}: {t(`menu.spice_${item.spiceLevel}`) || item.spiceLevel}</span>
-          )}
           {item.notes && (
             <div><em>"{item.notes}"</em></div>
           )}

@@ -262,7 +262,6 @@ export const DishFormModal = ({ isOpen, onClose, onSave, dishToEdit = null, init
     await onSave({
       ...formData,
       category: formData.category.trim(),
-      spice_level: 'none',
       desc_km: '',
       desc_en: '',
       image: finalImageUrl,

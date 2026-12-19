@@ -19,7 +19,6 @@ import {
 import { useLanguage } from '../hooks/useLanguage';
 import { useRestaurant } from '../hooks/useRestaurant';
 import { useToast } from '../hooks/useToast';
-import { isNonSpicyCategory } from '../data/menu';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
 import { CustomSelect } from '../components/common/CustomSelect';
@@ -290,7 +289,6 @@ export const AdminMenu = () => {
                   <th>{t('admin.dish_price')}</th>
                   <th>{isKm ? 'ស្ថានភាពលក់' : 'Selling Status'}</th>
                   <th>{isKm ? 'Admin បង្កើត / កែប្រែ' : 'Admin Audit Trail'}</th>
-                  <th>Spice</th>
                   <th>Featured</th>
                   <th>{t('admin.action')}</th>
                 </tr>
@@ -298,7 +296,7 @@ export const AdminMenu = () => {
               <tbody>
                 {filteredDishes.length === 0 ? (
                   <tr>
-                    <td colSpan="9" style={{ textAlign: 'center', padding: '40px', color: 'var(--color-text-muted)' }}>
+                    <td colSpan="8" style={{ textAlign: 'center', padding: '40px', color: 'var(--color-text-muted)' }}>
                       {isKm ? 'មិនមានមុខម្ហូបនៅឡើយទេ សូមចុច "បន្ថែមមុខម្ហូប" ដើម្បីបង្កើតថ្មី' : 'No dishes found. Click "Add Dish" to create one.'}
                     </td>
                   </tr>
@@ -460,13 +458,6 @@ export const AdminMenu = () => {
                           </div>
                         </td>
 
-                        <td>
-                          {!isNonSpicyCategory(dish) && dish.spice_level && dish.spice_level !== 'none' ? (
-                            <span style={{ fontSize: '0.85rem' }}>🌶️ {dish.spice_level}</span>
-                          ) : (
-                            <span style={{ color: 'var(--color-text-light)', fontSize: '0.8rem' }}>None</span>
-                          )}
-                        </td>
                         <td>
                           {dish.featured ? (
                             <Badge variant="gold">

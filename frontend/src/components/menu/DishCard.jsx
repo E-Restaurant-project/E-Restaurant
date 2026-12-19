@@ -7,7 +7,6 @@ import { useRestaurant } from '../../hooks/useRestaurant';
 import { Button } from '../common/Button';
 import { Badge } from '../common/Badge';
 import { getImageUrl } from '../../config/api';
-import { isNonSpicyCategory } from '../../data/menu';
 import { getEffectiveDiscount, getDiscountedPrice } from '../../utils/discount';
 
 export const DishCard = ({ dish }) => {
@@ -26,7 +25,6 @@ export const DishCard = ({ dish }) => {
   const handleQuickAdd = (e) => {
     e.preventDefault();
     e.stopPropagation();
-    const isNonSpicy = isNonSpicyCategory(dish) || !dish.spice_level || dish.spice_level === 'none';
     addToCart(
       {
         ...dish,
@@ -34,8 +32,7 @@ export const DishCard = ({ dish }) => {
         originalPrice: dish.price,
         discountPercent: effectiveDiscount
       },
-      1,
-      isNonSpicy ? null : dish.spice_level
+      1
     );
     setJustAdded(true);
     setTimeout(() => setJustAdded(false), 700);

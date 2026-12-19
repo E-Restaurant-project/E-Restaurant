@@ -54,7 +54,13 @@ export const protect = async (req, res, next) => {
       req.sessionId = decoded.sid || null;
       return next();
     } catch (error) {
-      return res.status(401).json({ success: false, message: 'Not authorized, token failed' });
+      const isExpired = error?.name === 'TokenExpiredError';
+      return res.status(401).json({
+        success: false,
+        tokenExpired: isExpired,
+        tokenInvalid: true,
+        message: isExpired ? 'Session expired. Please sign in again.' : 'Not authorized, token failed'
+      });
     }
   }
 
@@ -101,7 +107,13 @@ export const protectAdmin = async (req, res, next) => {
       req.user = user;
       return next();
     } catch (error) {
-      return res.status(401).json({ success: false, message: 'Not authorized, token failed' });
+      const isExpired = error?.name === 'TokenExpiredError';
+      return res.status(401).json({
+        success: false,
+        tokenExpired: isExpired,
+        tokenInvalid: true,
+        message: isExpired ? 'Session expired. Please sign in again.' : 'Not authorized, token failed'
+      });
     }
   }
 

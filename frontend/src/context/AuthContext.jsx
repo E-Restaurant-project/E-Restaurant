@@ -43,6 +43,42 @@ export const AuthProvider = ({ children }) => {
     }
   }, [customerUser]);
 
+  // Verify customer session on startup and react to 401 token expiry/revocation
+  useEffect(() => {
+    const handleExpired = () => setCustomerUser(null);
+    window.addEventListener('phum:customer-auth-expired', handleExpired);
+
+    let cancelled = false;
+    if (customerUser?.token) {
+      apiService.getCustomerMe().then((res) => {
+        if (cancelled) return;
+        if (res?.success && res.data && res.data.email) {
+          setCustomerUser((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  id: res.data._id || res.data.id || prev.id,
+                  name: res.data.name ?? prev.name,
+                  email: res.data.email ?? prev.email,
+                  phone: res.data.phone ?? prev.phone,
+                  address: res.data.address ?? prev.address,
+                  avatar: res.data.avatar ?? prev.avatar,
+                  role: res.data.role ?? prev.role
+                }
+              : prev
+          );
+        } else if (res?.status === 401) {
+          setCustomerUser(null);
+        }
+      });
+    }
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener('phum:customer-auth-expired', handleExpired);
+    };
+  }, []);
+
   // Admin login
   const login = async (email, password) => {
     setLoading(true);

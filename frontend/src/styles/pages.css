@@ -414,22 +414,6 @@
   z-index: 2;
 }
 
-.dish-card__spice {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  background-color: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(4px);
-  padding: 3px 6px;
-  border-radius: var(--radius-full);
-  font-size: 0.72rem;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  box-shadow: var(--shadow-sm);
-}
-
 .dish-card__content {
   padding: 7px 10px 9px;
   display: flex;
@@ -1426,7 +1410,6 @@
 }
 
 .payment-option--active {
-  border-color: var(--color-primary);
   background-color: var(--color-primary-subtle);
 }
 
@@ -1963,13 +1946,6 @@
 
   .dish-card__badge-wrap .badge {
     padding: 2px 6px;
-    font-size: 0.65rem;
-  }
-
-  .dish-card__spice {
-    top: 6px;
-    right: 6px;
-    padding: 2px 5px;
     font-size: 0.65rem;
   }
 

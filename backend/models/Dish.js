@@ -13,11 +13,6 @@ const dishSchema = new mongoose.Schema(
     price: { type: Number, required: true, min: 0 },
     price_khr: { type: Number, min: 100 },
     discount_percent: { type: Number, default: 0, min: 0, max: 100 },
-    spice_level: {
-      enum: ['none', 'mild', 'medium', 'hot'],
-      type: String,
-      default: 'none'
-    },
     featured: { type: Boolean, default: false },
     inStock: { type: Boolean, default: true },
     rating: { type: Number, default: 5.0 },

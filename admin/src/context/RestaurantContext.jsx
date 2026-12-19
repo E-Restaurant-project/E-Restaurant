@@ -531,18 +531,25 @@ export const RestaurantProvider = ({ children }) => {
 
   // Promo Operations
   const addPromoCode = async (promo) => {
-    const newPromo = {
-      id: `promo-${Date.now()}`,
+    const payload = {
       code: promo.code.trim().toUpperCase(),
       discount: Number(promo.discount),
       active: promo.active !== false,
-      description: promo.description || '',
+      description: promo.description || ''
+    };
+    const res = await apiService.createPromo(payload);
+    if (res?.success && res.data) {
+      const saved = { ...res.data, id: res.data._id || res.data.id };
+      setPromoCodes((prev) => [saved, ...prev]);
+      return saved;
+    }
+    const fallbackPromo = {
+      id: `promo-${Date.now()}`,
+      ...payload,
       createdAt: new Date().toISOString()
     };
-    setPromoCodes((prev) => [newPromo, ...prev]);
-    // Call Node.js API
-    apiService.createPromo(newPromo);
-    return newPromo;
+    setPromoCodes((prev) => [fallbackPromo, ...prev]);
+    return fallbackPromo;
   };
 
   const updatePromoCode = async (id, updatedFields) => {
@@ -561,9 +568,9 @@ export const RestaurantProvider = ({ children }) => {
   };
 
   const deletePromoCode = async (id) => {
-    setPromoCodes((prev) => prev.filter((p) => p.id !== id));
+    setPromoCodes((prev) => prev.filter((p) => p.id !== id && p._id !== id && p.code !== id));
     // Call Node.js API
-    apiService.deletePromo(id);
+    await apiService.deletePromo(id);
   };
 
   const validatePromoCode = (code) => {

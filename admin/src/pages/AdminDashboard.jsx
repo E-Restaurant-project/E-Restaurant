@@ -605,7 +605,7 @@ export const AdminDashboard = () => {
         <Modal
           isOpen={isCloseConfirmOpen}
           onClose={() => setIsCloseConfirmOpen(false)}
-          title={isKm ? 'បញ្ជាក់ការបិទហាង (Close Store)' : 'Confirm Store Closure'}
+          title={isKm ? 'បញ្ជាក់ការបិទហាង' : 'Confirm Store Closure'}
           maxWidth="440px"
         >
           {(() => {

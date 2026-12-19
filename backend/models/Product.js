@@ -8,7 +8,6 @@ const productSchema = new mongoose.Schema(
     name_en: { type: String, required: true, trim: true },
     price: { type: Number, required: true, min: 0 },
     price_khr: { type: Number, min: 100 },
-    spice_level: { type: String, enum: ['none', 'mild', 'medium', 'hot'], default: 'none' },
     image: { type: String, required: true }
   },
   { timestamps: true }
