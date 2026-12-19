@@ -7,20 +7,6 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 
-const NON_SPICY_CATEGORIES = [
-  'snacks-bari',
-  'beverages',
-  'beer-wine',
-  'drinks',
-  'drink',
-  'beverage',
-  'beer',
-  'wine',
-  'cigarette',
-  'cigarettes',
-  'bari'
-];
-
 const getDishQuery = (id) => {
   if (!id) return { _id: null };
   const rawId = String(id).trim();
@@ -235,14 +221,12 @@ export const createDish = async (req, res) => {
     }
 
     const category = req.body.category ? String(req.body.category).trim() : 'specials';
-    const isNonSpicy = NON_SPICY_CATEGORIES.includes(category.toLowerCase());
 
     const dishData = {
       ...req.body,
       price,
       price_khr,
       category,
-      spice_level: isNonSpicy ? 'none' : (req.body.spice_level || 'none'),
       name_en: req.body.name_en || req.body.name_km || '',
       dishId: req.body.dishId || `dish-${Date.now()}`,
       inStock: req.body.inStock !== false,
@@ -322,9 +306,6 @@ export const updateDish = async (req, res) => {
     }
     if (updateData.category) {
       updateData.category = String(updateData.category).trim();
-      if (NON_SPICY_CATEGORIES.includes(updateData.category.toLowerCase())) {
-        updateData.spice_level = 'none';
-      }
     }
 
     // Determine change specifics for clear human-readable audit trail

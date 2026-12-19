@@ -26,7 +26,6 @@ import {
   Truck,
   HelpCircle,
   Compass,
-  Flame,
   Monitor,
   Smartphone,
   Tablet
@@ -213,6 +212,12 @@ export const Account = () => {
     if (res.success) {
       setStatusMsg(isKm ? 'បានរក្សាទុកព័ត៌មានដោយជោគជ័យ!' : 'Profile updated successfully!');
       setTimeout(() => setStatusMsg(''), 3500);
+    } else if (res.tokenExpired || res.tokenInvalid || res.sessionRevoked || res.status === 401) {
+      setErrorMsg(
+        isKm
+          ? 'សម័យចូលគណនីបានផុតកំណត់ហើយ សូមចេញរួចចូលគណនីម្តងទៀត!'
+          : 'Your sign-in session has expired. Please sign in again.'
+      );
     } else {
       setErrorMsg(res.error || (isKm ? 'មានបញ្ហាក្នុងការរក្សាទុក សូមព្យាយាមម្តងទៀត' : 'Failed to update profile'));
     }
@@ -242,7 +247,6 @@ export const Account = () => {
             category: item.category || 'specials'
           },
           item.quantity || 1,
-          item.spiceLevel || null,
           item.notes || ''
         );
       });
@@ -924,9 +928,6 @@ export const Account = () => {
                               <span key={idx} className="account-order-chip">
                                 <strong>{isKm ? (item.nameKm || item.name) : (item.nameEn || item.name)}</strong>
                                 <span style={{ color: 'var(--color-primary)', fontWeight: 700 }}>×{item.quantity}</span>
-                                {item.spiceLevel && item.spiceLevel !== 'none' && (
-                                  <Flame size={12} color="#dc2626" />
-                                )}
                               </span>
                             ))}
                           </div>
@@ -937,7 +938,7 @@ export const Account = () => {
                               <MapPin size={14} color="var(--color-primary)" />
                               <span>
                                 {order.orderType === 'pickup'
-                                  ? (isKm ? 'មកយកផ្ទាល់នៅផ្ទះបាយកណ្តាល' : 'Kitchen Hub Pickup')
+                                  ? (isKm ? 'មកយកផ្ទាល់នៅ' : 'Kitchen Hub Pickup')
                                   : (isKm ? `ដឹកជញ្ជូនទៅកាន់៖ ${order.deliveryDistrict || order.address || 'រាជធានីភ្នំពេញ'}` : `Delivery to: ${order.deliveryDistrict || order.address || 'Phnom Penh'}`)}
                               </span>
                             </div>

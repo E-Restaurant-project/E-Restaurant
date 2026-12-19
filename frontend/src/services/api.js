@@ -43,8 +43,21 @@ const request = async (endpoint, options = {}) => {
     const data = await response.json();
 
     if (!response.ok) {
-      if (response.status === 401 && data?.sessionRevoked && typeof window !== 'undefined') {
+      const hasCustomerToken = Boolean(headers.Authorization && localStorage.getItem('phum_yeung_customer_auth'));
+      const isAuthCredentialEndpoint =
+        endpoint.includes('/login') ||
+        endpoint.includes('/register') ||
+        endpoint.includes('/forgot-password') ||
+        endpoint.includes('/reset-password');
+      if (
+        response.status === 401 &&
+        !isAuthCredentialEndpoint &&
+        hasCustomerToken &&
+        (data?.sessionRevoked || data?.tokenExpired || data?.tokenInvalid) &&
+        typeof window !== 'undefined'
+      ) {
         localStorage.removeItem('phum_yeung_customer_auth');
+        window.dispatchEvent(new CustomEvent('phum:customer-auth-expired'));
         if (!window.location.pathname.includes('/auth')) {
           window.location.href = '/auth';
         }
@@ -99,6 +112,7 @@ export const apiService = {
   getSettings: async () => request('/settings'),
 
   // Customer Auth
+  getCustomerMe: async () => request('/auth/me'),
   registerCustomer: async (customerData) =>
     request('/auth/customer/register', { method: 'POST', body: JSON.stringify(customerData) }),
   verifyCode: async (email, code) =>

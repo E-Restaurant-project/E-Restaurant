@@ -141,7 +141,7 @@ export const generateBakongKHQR = async (req, res) => {
     }
 
     const bakongAccountID = process.env.BAKONG_ACCOUNT_ID || 'vatana@bkrt';
-    const merchantName = process.env.BAKONG_MERCHANT_NAME || 'VUTH VATANA';
+    const merchantName = process.env.BAKONG_MERCHANT_NAME ||  'PhumYeung Restaurant';
     const merchantCity = process.env.BAKONG_MERCHANT_CITY || 'Phnom Penh';
 
     const isUSD = String(currency).toUpperCase() === 'USD';
@@ -188,12 +188,13 @@ export const generateBakongKHQR = async (req, res) => {
       createdAt: Date.now()
     });
 
-    // Generate high-res QR code base64 image data url
+    // Generate crisp high-res black & white QR code data url for the official KHQR card
     const qrImage = await QRCode.toDataURL(qrString, {
-      width: 320,
+      width: 360,
       margin: 2,
+      errorCorrectionLevel: 'H',
       color: {
-        dark: '#111827',
+        dark: '#000000',
         light: '#ffffff'
       }
     });

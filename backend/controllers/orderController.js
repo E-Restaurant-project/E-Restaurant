@@ -297,9 +297,13 @@ export const createOrder = async (req, res) => {
     serverSubtotal = Math.round(serverSubtotal * 100) / 100;
 
     // 5. Server-Side Delivery Fee & Exchange Rate from Setting Collection
-    const standardDeliveryFee = Number(settings?.standardDeliveryFee) || 1.50;
-    const freeDeliveryThreshold = Number(settings?.freeDeliveryThreshold) || 25.00;
-    const khrRate = Number(settings?.khrRate) || 4100;
+    const toFiniteNum = (val, fallback) => {
+      const n = Number(val ?? fallback);
+      return Number.isFinite(n) ? n : fallback;
+    };
+    const standardDeliveryFee = toFiniteNum(settings?.standardDeliveryFee, 1.50);
+    const freeDeliveryThreshold = toFiniteNum(settings?.freeDeliveryThreshold, 25.00);
+    const khrRate = Number(settings?.khrRate) > 0 ? Number(settings.khrRate) : 4100;
 
     let serverDeliveryFee = 0;
     if (cleanOrderType === 'delivery') {
@@ -310,7 +314,7 @@ export const createOrder = async (req, res) => {
     let serverDiscount = 0;
     let appliedPromoCode = null;
     let appliedDiscountPercent = 0;
-    const promosEnabled = setting?.announcement?.active !== false;
+    const promosEnabled = settings?.announcement?.active !== false;
 
     if (promoCode && typeof promoCode === 'string' && promoCode.trim()) {
       if (!promosEnabled) {
@@ -321,8 +325,26 @@ export const createOrder = async (req, res) => {
       }
 
       const cleanCode = promoCode.trim().toUpperCase();
-      const promo = await PromoCode.findOne({ code: cleanCode, is_active: { $ne: false } });
-      if (promo) {
+      // Authoritative check against Admin-managed Promo collection first
+      const adminPromo = await Promo.findOne({ code: cleanCode });
+      if (adminPromo) {
+        if (adminPromo.active === false) {
+          return res.status(400).json({
+            success: false,
+            message: 'This promo code is invalid or no longer active. Please remove it and try again.'
+          });
+        }
+        appliedPromoCode = adminPromo.code;
+        appliedDiscountPercent = Number(adminPromo.discount) || 0;
+        serverDiscount = Math.round(((serverSubtotal * appliedDiscountPercent) / 100) * 100) / 100;
+      } else {
+        const promo = await PromoCode.findOne({ code: cleanCode, is_active: { $ne: false } });
+        if (!promo) {
+          return res.status(400).json({
+            success: false,
+            message: 'This promo code is invalid or no longer active. Please remove it and try again.'
+          });
+        }
         if (serverSubtotal < (promo.min_spend || 0)) {
           return res.status(400).json({
             success: false,
@@ -336,17 +358,6 @@ export const createOrder = async (req, res) => {
         } else {
           serverDiscount = Math.min(serverSubtotal, Number(promo.discount_value) || 0);
         }
-      } else {
-        const legacyPromo = await Promo.findOne({ code: cleanCode, active: true });
-        if (!legacyPromo) {
-          return res.status(400).json({
-            success: false,
-            message: 'This promo code is invalid or no longer active. Please remove it and try again.'
-          });
-        }
-        appliedPromoCode = legacyPromo.code;
-        appliedDiscountPercent = Number(legacyPromo.discount) || 0;
-        serverDiscount = Math.round(((serverSubtotal * appliedDiscountPercent) / 100) * 100) / 100;
       }
     }
 

@@ -16,8 +16,6 @@ export const MenuFilter = ({
   onSearchChange,
   activeCategory,
   onCategoryChange,
-  spiceFilter,
-  onSpiceChange,
   sortBy,
   onSortChange
 }) => {

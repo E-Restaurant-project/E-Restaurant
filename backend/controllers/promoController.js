@@ -32,6 +32,22 @@ export const validatePromo = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Promo code is required' });
     }
 
+    // Authoritative check against Admin-managed Promo collection first
+    const promo = await Promo.findOne({ code: cleanCode });
+    if (promo) {
+      if (promo.active === false) {
+        return res.status(400).json({ success: false, message: 'This promo code is currently inactive or expired' });
+      }
+      return res.json({
+        success: true,
+        discount: Number(promo.discount) || 0,
+        discountType: 'percentage',
+        minSpend: 0,
+        code: promo.code
+      });
+    }
+
+    // Fallback to legacy PromoCode collection if not present in Promo
     const promoDoc = await PromoCode.findOne({ code: cleanCode });
     if (promoDoc) {
       if (promoDoc.is_active === false) {
@@ -46,16 +62,7 @@ export const validatePromo = async (req, res) => {
       });
     }
 
-    const promo = await Promo.findOne({ code: cleanCode });
-    if (!promo) {
-      return res.status(404).json({ success: false, message: 'Invalid promo code' });
-    }
-
-    if (promo.active === false) {
-      return res.status(400).json({ success: false, message: 'This promo code is currently inactive or expired' });
-    }
-
-    res.json({ success: true, discount: promo.discount, code: promo.code });
+    return res.status(404).json({ success: false, message: 'Invalid promo code' });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

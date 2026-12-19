@@ -7,7 +7,6 @@ const orderItemSchema = new mongoose.Schema(
     name_en: { type: String, required: true },
     price: { type: Number, required: true },
     quantity: { type: Number, required: true, min: 1 },
-    spiceLevel: { type: String, default: 'mild' },
     notes: { type: String, default: '' },
     image: { type: String, default: '' }
   },

@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   Plus,
   Minus,
-  Flame,
   Star,
   ShoppingBag,
   CheckCircle2
@@ -14,7 +13,6 @@ import { useRestaurant } from '../hooks/useRestaurant';
 import { useCart } from '../hooks/useCart';
 import { DishCard } from '../components/menu/DishCard';
 import { Button } from '../components/common/Button';
-import { isNonSpicyCategory } from '../data/menu';
 import { getImageUrl } from '../config/api';
 import { getEffectiveDiscount, getDiscountedPrice, getDiscountedPriceKHR } from '../utils/discount';
 
@@ -29,7 +27,6 @@ export const ItemDetail = () => {
   const dish = getDishById(id);
 
   const [quantity, setQuantity] = useState(1);
-  const [spiceLevel, setSpiceLevel] = useState(dish?.spice_level || 'mild');
   const [specialNotes, setSpecialNotes] = useState('');
   const [justAdded, setJustAdded] = useState(false);
 
@@ -56,7 +53,6 @@ export const ItemDetail = () => {
   const categoryList = allCategories || [];
   const catObj = categoryList.find((c) => c.id === dish.category);
   const categoryLabel = catObj ? (isKm ? catObj.label_km : catObj.label_en) : dish.category;
-  const showSpiceLevel = !isNonSpicyCategory(dish, catObj) && dish?.spice_level !== 'none';
 
   const handleAddToCart = () => {
     addToCart(
@@ -67,7 +63,6 @@ export const ItemDetail = () => {
         discountPercent: effectiveDiscount
       },
       quantity,
-      showSpiceLevel ? spiceLevel : null,
       specialNotes
     );
     setJustAdded(true);
@@ -178,29 +173,6 @@ export const ItemDetail = () => {
 
             {/* Customization Options */}
             <div style={{ marginBottom: '10px' }}>
-              {/* Spice Level */}
-              {showSpiceLevel && (
-                <div className="form-group" style={{ marginBottom: '8px' }}>
-                  <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.82rem', marginBottom: '4px' }}>
-                    <Flame size={14} color="var(--color-danger)" />
-                    <span>{t('detail.spice_level')}</span>
-                  </label>
-                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                    {['none', 'mild', 'medium', 'hot'].map((lvl) => (
-                      <button
-                        key={lvl}
-                        type="button"
-                        style={{ padding: '2px 8px', fontSize: '0.78rem' }}
-                        className={`btn btn--sm ${spiceLevel === lvl ? 'btn--primary' : 'btn--outline'}`}
-                        onClick={() => setSpiceLevel(lvl)}
-                      >
-                        {t(`menu.spice_${lvl}`)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
               {/* Special Instructions */}
               <div className="form-group" style={{ marginBottom: 0 }}>
                 <label className="form-label" style={{ fontSize: '0.88rem', marginBottom: '6px', fontWeight: 600 }}>{t('detail.special_notes')}</label>
