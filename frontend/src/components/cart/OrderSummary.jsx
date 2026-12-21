@@ -34,7 +34,7 @@ export const OrderSummary = ({ showCheckoutBtn = true }) => {
       showToast(t('cart.promo_applied'), 'success');
       setInputCode('');
     } else {
-      showToast(t('cart.promo_invalid'), 'error');
+      showToast(res?.error || t('cart.promo_invalid'), 'error');
     }
   };
 

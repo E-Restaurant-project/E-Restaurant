@@ -77,7 +77,7 @@ E-Restaurant/
 - **ប្រព័ន្ធពីរភាសា (Khmer 🇰🇭 / English 🇬🇧)** ជាមួយ Font "Kantumruy Pro" & "Noto Sans Khmer"
 - **ការកុម្ម៉ង់អាហារអនឡាញ (Cloud Kitchen Ordering)**:
   - ជម្រើសដឹកជញ្ជូនដល់ផ្ទះ/ការិយាល័យ (Doorstep Delivery) ជាមួយបញ្ជីជ្រើសរើសខណ្ឌក្នុងរាជធានីភ្នំពេញ
-  - ជម្រើសមកយកផ្ទាល់ពីផ្ទះបាយកណ្តាល BKK1 (Kitchen Hub Pickup)
+  - ជម្រើសមកយកផ្ទាល់នៅហាង
   - ជម្រើសទូទាត់ប្រាក់៖ COD (សាច់ប្រាក់) ឬស្កេន **Bakong KHQR**
 - **ទំព័រតាមដានការកុម្ម៉ង់ (Track Order)**: វាយលេខកូដ Order ID (ឧ. `PY-ORD-1001`) ដើម្បីមើល Timeline ជាក់ស្តែង (`Received` ➔ `Preparing` ➔ `Delivering` ➔ `Delivered`)
 - **ផ្ទាំងគ្រប់គ្រងរដ្ឋបាល (Advanced Admin Suite)**:

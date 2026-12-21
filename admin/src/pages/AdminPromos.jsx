@@ -144,6 +144,7 @@ export const AdminPromos = () => {
     setIsAddModalOpen(false);
     setNewCode('');
     setNewDesc('');
+    setIsActive(true);
     setError('');
   };
 
@@ -187,11 +188,13 @@ export const AdminPromos = () => {
 
     const cleanCode = newCode.trim().toUpperCase();
     const targetId = promoToEdit?.id || promoToEdit?._id || promoToEdit?.code;
+    // Automatically keep promo active when featured on the customer banner
+    const finalActive = showOnBanner ? true : isActive;
     await updatePromoCode(targetId, {
       code: cleanCode,
       discount: discountVal,
       description: newDesc.trim(),
-      active: isActive
+      active: finalActive
     });
 
     // Sync customer top announcement banner directly from Edit Promo modal
@@ -241,6 +244,11 @@ export const AdminPromos = () => {
   // 1-Click Feature on Top Announcement Banner
   const handleFeatureOnBanner = async (promo) => {
     try {
+      // Ensure the promo code itself is active in the database before featuring it on the banner
+      if (promo.active === false) {
+        const targetId = promo.id || promo._id || promo.code;
+        await updatePromoCode(targetId, { active: true });
+      }
       const bannerKm = `ប្រើប្រាស់កូដ ${promo.code} ដើម្បីទទួលបានការបញ្ចុះតម្លៃ ${promo.discount}% គ្រប់មុខទំនិញទាំងអស់`;
       const bannerEn = `Use coupon ${promo.code} to get a ${promo.discount}% discount on all items.`;
       await updateStoreSettings({
@@ -304,13 +312,15 @@ export const AdminPromos = () => {
     }
   };
 
-  const handleToggleActive = (promo) => {
-    updatePromoCode(promo.id, { active: !promo.active });
+  const handleToggleActive = async (promo) => {
+    const targetId = promo.id || promo._id || promo.code;
+    const nextActive = promo.active === false;
+    await updatePromoCode(targetId, { active: nextActive });
     showToast(
       isKm
-        ? `បានប្តូរស្ថានភាពកូដ ${promo.code} ទៅជា ${!promo.active ? 'Active' : 'Inactive'}`
-        : `Promo code ${promo.code} set to ${!promo.active ? 'Active' : 'Inactive'}`,
-      'info'
+        ? `បានប្តូរស្ថានភាពកូដ ${promo.code} ទៅជា ${nextActive ? 'បើកដំណើរការ (Active)' : 'បិទ (Inactive)'}`
+        : `Promo code ${promo.code} set to ${nextActive ? 'Active' : 'Inactive'}`,
+      nextActive ? 'success' : 'info'
     );
   };
 
@@ -687,6 +697,7 @@ export const AdminPromos = () => {
                     <th>{t('admin.promo_code')}</th>
                     <th>{t('admin.promo_discount')}</th>
                     <th>Description</th>
+                    <th>{isKm ? 'ស្ថានភាព' : 'Status'}</th>
                     <th>{t('admin.action')}</th>
                   </tr>
                 </thead>
@@ -728,6 +739,29 @@ export const AdminPromos = () => {
                           {p.discount}% OFF
                         </td>
                         <td>{p.description || 'Special Promotion'}</td>
+                        <td>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleActive(p)}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '5px',
+                              padding: '4px 10px',
+                              borderRadius: '9999px',
+                              fontSize: '0.78rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              border: p.active !== false ? '1px solid #86efac' : '1px solid #fca5a5',
+                              backgroundColor: p.active !== false ? '#dcfce7' : '#fee2e2',
+                              color: p.active !== false ? '#166534' : '#b91c1c'
+                            }}
+                            title={isKm ? 'ចុចដើម្បីបើក ឬបិទកូដនេះ' : 'Click to toggle active status'}
+                          >
+                            {p.active !== false ? <CheckCircle2 size={13} /> : <XCircle size={13} />}
+                            <span>{p.active !== false ? (isKm ? 'បើកប្រើ' : 'Active') : (isKm ? 'បានបិទ' : 'Inactive')}</span>
+                          </button>
+                        </td>
                         <td>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                             <button
@@ -859,6 +893,54 @@ export const AdminPromos = () => {
             />
           </div>
 
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '10px 12px',
+              borderRadius: '10px',
+              border: isActive ? '1px solid #86efac' : '1px solid #e2e8f0',
+              backgroundColor: isActive ? '#f0fdf4' : '#f8fafc',
+              marginTop: '8px'
+            }}
+          >
+            <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#1e293b' }}>
+              {isKm ? 'បើកឱ្យអតិថិជនប្រើប្រាស់ (Active)' : 'Active (Usable by customers)'}
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isActive}
+              onClick={() => setIsActive((prev) => !prev)}
+              style={{
+                position: 'relative',
+                width: '42px',
+                height: '24px',
+                borderRadius: '9999px',
+                border: 'none',
+                padding: 0,
+                cursor: 'pointer',
+                backgroundColor: isActive ? '#16a34a' : '#cbd5e1',
+                transition: 'background-color 0.2s ease'
+              }}
+            >
+              <span
+                style={{
+                  position: 'absolute',
+                  top: '3px',
+                  left: '3px',
+                  width: '18px',
+                  height: '18px',
+                  borderRadius: '50%',
+                  backgroundColor: '#ffffff',
+                  transform: isActive ? 'translateX(18px)' : 'translateX(0)',
+                  transition: 'transform 0.2s ease'
+                }}
+              />
+            </button>
+          </div>
+
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-sm)', marginTop: 'var(--space-lg)' }}>
             <Button variant="ghost" onClick={() => setIsAddModalOpen(false)}>
               {t('admin.cancel')}
@@ -930,6 +1012,60 @@ export const AdminPromos = () => {
             />
           </div>
 
+          {/* Active Status Toggle */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '10px 14px',
+              borderRadius: '12px',
+              border: isActive ? '1px solid #86efac' : '1px solid #fca5a5',
+              backgroundColor: isActive ? '#f0fdf4' : '#fef2f2',
+              marginTop: '8px'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              {isActive ? <CheckCircle2 size={16} color="#16a34a" /> : <XCircle size={16} color="#dc2626" />}
+              <span style={{ fontSize: '0.86rem', fontWeight: 700, color: '#1e293b' }}>
+                {isKm ? 'បើកឱ្យអតិថិជនប្រើប្រាស់ (Active)' : 'Active (Usable by customers)'}
+              </span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isActive}
+              onClick={() => setIsActive((prev) => !prev)}
+              style={{
+                position: 'relative',
+                width: '42px',
+                height: '24px',
+                borderRadius: '9999px',
+                border: 'none',
+                padding: 0,
+                cursor: 'pointer',
+                backgroundColor: isActive ? '#16a34a' : '#cbd5e1',
+                transition: 'background-color 0.2s ease',
+                flexShrink: 0
+              }}
+            >
+              <span
+                style={{
+                  position: 'absolute',
+                  top: '3px',
+                  left: '3px',
+                  width: '18px',
+                  height: '18px',
+                  borderRadius: '50%',
+                  backgroundColor: '#ffffff',
+                  boxShadow: '0 1px 3px rgba(0, 0, 0, 0.2)',
+                  transform: isActive ? 'translateX(18px)' : 'translateX(0)',
+                  transition: 'transform 0.2s cubic-bezier(0.34, 1.35, 0.64, 1)'
+                }}
+              />
+            </button>
+          </div>
+
           {/* Customer Top Announcement Banner Toggle & Editable Text */}
           <div
             style={{
@@ -952,7 +1088,13 @@ export const AdminPromos = () => {
                 type="button"
                 role="switch"
                 aria-checked={showOnBanner}
-                onClick={() => setShowOnBanner((prev) => !prev)}
+                onClick={() =>
+                  setShowOnBanner((prev) => {
+                    const next = !prev;
+                    if (next) setIsActive(true);
+                    return next;
+                  })
+                }
                 style={{
                   position: 'relative',
                   width: '42px',

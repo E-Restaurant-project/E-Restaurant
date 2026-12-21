@@ -1,26 +1,50 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import { API_CONFIG } from '../config/api';
 import { apiService } from '../services/api';
 import { useRestaurant } from './RestaurantContext';
-import { isNonSpicyCategory } from '../data/menu';
+import { useAuth } from './AuthContext';
 
 const CartContext = createContext(null);
 
+const getCartStorageKey = (customerUser) => {
+  const identifier =
+    customerUser?.id ||
+    customerUser?._id ||
+    customerUser?.email?.toLowerCase()?.trim();
+  return identifier
+    ? `${API_CONFIG.STORAGE_KEYS.CART}_${identifier}`
+    : `${API_CONFIG.STORAGE_KEYS.CART}_guest`;
+};
+
+const readCartItems = (storageKey) => {
+  try {
+    const saved = localStorage.getItem(storageKey);
+    const parsed = saved ? JSON.parse(saved) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
 export const CartProvider = ({ children }) => {
   const { storeSettings } = useRestaurant();
+  const { customerUser } = useAuth();
 
-  const [items, setItems] = useState(() => {
-    try {
-      const saved = localStorage.getItem(API_CONFIG.STORAGE_KEYS.CART);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const cartKey = useMemo(() => getCartStorageKey(customerUser), [customerUser]);
+
+  const [cartState, setCartState] = useState(() => ({
+    key: cartKey,
+    items: readCartItems(cartKey)
+  }));
 
   const [promoCode, setPromoCode] = useState('');
   const [discountPercent, setDiscountPercent] = useState(0);
   const [isCartBouncing, setIsCartBouncing] = useState(false);
+
+  const items = useMemo(
+    () => (cartState.key === cartKey ? cartState.items : readCartItems(cartKey)),
+    [cartState, cartKey]
+  );
 
   const triggerCartBounce = () => {
     setIsCartBouncing(true);
@@ -29,25 +53,61 @@ export const CartProvider = ({ children }) => {
     }, 600);
   };
 
+  // Clear legacy shared unscoped cart key so items from previous sessions cannot leak across accounts
   useEffect(() => {
-    localStorage.setItem(API_CONFIG.STORAGE_KEYS.CART, JSON.stringify(items));
-  }, [items]);
+    try {
+      localStorage.removeItem(API_CONFIG.STORAGE_KEYS.CART);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
 
-  const addToCart = (dish, quantity = 1, spiceLevel = null, notes = '') => {
+  // Switch active cart & reset applied promo whenever the logged-in customer changes
+  useEffect(() => {
+    setCartState((prev) => {
+      if (prev.key === cartKey) return prev;
+      return {
+        key: cartKey,
+        items: readCartItems(cartKey)
+      };
+    });
+    setPromoCode('');
+    setDiscountPercent(0);
+  }, [cartKey]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(cartState.key, JSON.stringify(cartState.items));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [cartState]);
+
+  const updateItems = (updater) => {
+    setCartState((prev) => {
+      const baseItems = prev.key === cartKey ? prev.items : readCartItems(cartKey);
+      const nextItems = typeof updater === 'function' ? updater(baseItems) : updater;
+      return {
+        key: cartKey,
+        items: nextItems
+      };
+    });
+  };
+
+  const addToCart = (dish, quantity = 1, notes = '') => {
     triggerCartBounce();
-    const isNonSpicy = isNonSpicyCategory(dish) || dish?.spice_level === 'none';
-    const resolvedSpice = isNonSpicy || !spiceLevel || spiceLevel === 'none'
-      ? null
-      : spiceLevel;
 
-    setItems((prev) => {
+    updateItems((prev) => {
       const existingIndex = prev.findIndex(
-        (item) => item.dishId === dish.id && item.spiceLevel === resolvedSpice && item.notes === notes
+        (item) => item.dishId === dish.id && item.notes === notes
       );
 
       if (existingIndex > -1) {
         const updated = [...prev];
-        updated[existingIndex].quantity += quantity;
+        updated[existingIndex] = {
+          ...updated[existingIndex],
+          quantity: updated[existingIndex].quantity + quantity
+        };
         return updated;
       }
 
@@ -60,7 +120,6 @@ export const CartProvider = ({ children }) => {
         price: Number(dish.price),
         image: dish.image,
         quantity,
-        spiceLevel: resolvedSpice,
         notes: notes || ''
       };
       return [...prev, newItem];
@@ -68,11 +127,11 @@ export const CartProvider = ({ children }) => {
   };
 
   const removeFromCart = (cartItemId) => {
-    setItems((prev) => prev.filter((item) => item.cartItemId !== cartItemId));
+    updateItems((prev) => prev.filter((item) => item.cartItemId !== cartItemId));
   };
 
   const updateQuantity = (cartItemId, delta) => {
-    setItems((prev) =>
+    updateItems((prev) =>
       prev
         .map((item) => {
           if (item.cartItemId === cartItemId) {
@@ -86,7 +145,7 @@ export const CartProvider = ({ children }) => {
   };
 
   const clearCart = () => {
-    setItems([]);
+    updateItems([]);
     setPromoCode('');
     setDiscountPercent(0);
   };
