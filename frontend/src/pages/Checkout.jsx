@@ -66,16 +66,12 @@ export const Checkout = () => {
   const [submitting, setSubmitting] = useState(false);
   const isSubmittingOrderRef = React.useRef(false);
 
-  // Bakong KHQR states
+  // Bakong KHQR states (strictly automatic bank verification)
   const [khqrData, setKhqrData] = useState(null);
   const [khqrLoading, setKhqrLoading] = useState(false);
   const [khqrTimeLeft, setKhqrTimeLeft] = useState(120);
   const [khqrPaid, setKhqrPaid] = useState(false);
-  // 'manual' = wait for user click to verify (default) | 'auto' = auto-poll bank
-  const [khqrMode, setKhqrMode] = useState('manual');
-  const [isCheckingPayment, setIsCheckingPayment] = useState(false);
   const [apiLimitHit, setApiLimitHit] = useState(false);
-  const [manualCheckAttempts, setManualCheckAttempts] = useState(0);
 
   // Promo code input state
   const [inputPromoCode, setInputPromoCode] = useState('');
@@ -153,8 +149,6 @@ export const Checkout = () => {
     setKhqrPaid(false);
     setKhqrData(null);
     setApiLimitHit(false);
-    setManualCheckAttempts(0);
-    setKhqrMode('manual');
     isSubmittingOrderRef.current = false;
 
     const billNumber = `PY-ORD-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -174,31 +168,21 @@ export const Checkout = () => {
     }
   };
 
-  // Real Bakong verification (Strict check — NO BYPASS!)
-  const verifyBakongPayment = async (silent = false) => {
+  // Real Bakong verification (Strict automatic bank check — NO BYPASS!)
+  const verifyBakongPayment = async () => {
     if (!khqrData?.md5 || khqrPaid) return false;
     try {
       const res = await apiService.checkBakongTransaction(khqrData.md5);
 
-      // Detect Bakong API Rate Limit (100 calls/day exceeded)
       if (res?.isRateLimited || res?.errorCode === 17) {
         setApiLimitHit(true);
-        if (!silent) {
-          showToast(
-            isKm
-              ? 'Bakong Token ដល់ដែនកំណត់ ១០០ ដង/ថ្ងៃហើយ! សូមចុច "ខ្ញុំបានបាញ់ប្រាក់រួចហើយ" ខាងក្រោមដើម្បីបញ្ជូនការកុម្ម៉ង់។'
-              : 'Bakong developer token limit (100 req/day) exceeded! Click "I Have Paid" below to submit.',
-            'warning'
-          );
-        }
         return false;
       }
 
       const isPaid =
         res?.isPaid === true ||
         res?.success === true ||
-        res?.responseCode === 0 ||
-        Boolean(res?.data?.hash);
+        res?.responseCode === 0;
 
       if (isPaid) {
         setKhqrPaid(true);
@@ -208,60 +192,34 @@ export const Checkout = () => {
           executeOrderCreation();
         }, 500);
         return true;
-      } else if (!silent) {
-        showToast(
-          isKm
-            ? (manualCheckAttempts >= 1
-                ? 'ធនាគារមិនទាន់ឆ្លើយតប! បើអ្នកបានផ្ទេររួចហើយ សូមចុចម្តងទៀតដើម្បីបញ្ជាក់ការកុម្ម៉ង់។'
-                : 'មិនទាន់ឃើញការផ្ទេរប្រាក់ពីធនាគារនៅឡើយទេ។ សូមពិនិត្យមើល App ធនាគាររបស់អ្នក រួចព្យាយាមចុចម្តងទៀត!')
-            : (manualCheckAttempts >= 1
-                ? 'Bank still processing! If you have completed the transfer, click again to confirm order.'
-                : 'Payment not found in bank yet. Please complete transfer in your banking app and try again!'),
-          'warning'
-        );
       }
       return false;
-    } catch (err) {
-      if (!silent) {
-        showToast(isKm ? 'មិនអាចពិនិត្យស្ថានភាពបានទេ សូមព្យាយាមម្តងទៀត' : 'Could not check payment status. Please try again', 'error');
-      }
+    } catch (_) {
       return false;
     }
   };
 
-  // Manual Click Handler (Strictly verifies with Bakong API — NO free bypass!)
-  const handleVerifyManualPayment = async () => {
-    if (isCheckingPayment || khqrPaid || isSubmittingOrderRef.current) return;
-    setIsCheckingPayment(true);
-    await verifyBakongPayment(false);
-    setManualCheckAttempts((prev) => prev + 1);
-    setIsCheckingPayment(false);
-  };
-
-  // Auto-verify Polling: ONLY active when khqrMode === 'auto'
+  // Automatic Background Polling while KHQR Modal is open
   React.useEffect(() => {
-    if (!showKhqrModal || !khqrData?.md5 || khqrPaid) return;
-    if (khqrMode !== 'auto') return; // Do NOT poll in manual mode to save tokens!
+    if (!showKhqrModal || !khqrData?.md5 || khqrPaid || khqrTimeLeft <= 0) return;
 
-    // First check after 2.5s
     const initialTimer = setTimeout(() => {
       if (!isSubmittingOrderRef.current) {
-        verifyBakongPayment(true);
+        verifyBakongPayment();
       }
     }, 2500);
 
-    // Continuous poll every 4s
     const pollInterval = setInterval(() => {
       if (!isSubmittingOrderRef.current) {
-        verifyBakongPayment(true);
+        verifyBakongPayment();
       }
-    }, 4000);
+    }, 3000);
 
     return () => {
       clearTimeout(initialTimer);
       clearInterval(pollInterval);
     };
-  }, [showKhqrModal, khqrData?.md5, khqrPaid, khqrMode]);
+  }, [showKhqrModal, khqrData?.md5, khqrPaid, khqrTimeLeft <= 0]);
 
   // Apply promo code on checkout
   const handleApplyCheckoutPromo = async (e) => {
@@ -1102,221 +1060,110 @@ export const Checkout = () => {
                 </div>
               </div>
 
-              {/* Status & Countdown Timer */}
+              {/* Status & Clean Auto-Waiting Countdown */}
               <div style={{ marginTop: '0.65rem' }}>
                   {khqrPaid ? (
                     <div style={{
-                      padding: '8px 12px',
+                      padding: '10px 14px',
                       backgroundColor: '#ECFDF5',
-                      borderRadius: '10px',
+                      borderRadius: '12px',
                       border: '1px solid #A7F3D0',
                       color: '#065F46',
                       fontWeight: 700,
-                      fontSize: '0.82rem',
+                      fontSize: '0.84rem',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      gap: '6px'
+                      gap: '7px'
                     }}>
                       <CheckCircle size={18} color="#10B981" />
-                      <span>ការទូទាត់ជោគជ័យ!</span>
+                      <span>{isKm ? 'ការទូទាត់ទទួលបានជោគជ័យ!' : 'Payment Confirmed!'}</span>
                     </div>
                   ) : khqrTimeLeft <= 0 ? (
-                    <div style={{
-                      padding: '8px 12px',
-                      backgroundColor: '#FEF2F2',
-                      borderRadius: '10px',
-                      border: '1px solid #FECACA',
-                      color: '#991B1B',
-                      fontSize: '0.8rem',
-                      fontWeight: 600
-                    }}>
-                      QR បានផុតកំណត់
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      <div style={{
+                        padding: '8px 12px',
+                        backgroundColor: '#FEF2F2',
+                        borderRadius: '10px',
+                        border: '1px solid #FECACA',
+                        color: '#991B1B',
+                        fontSize: '0.8rem',
+                        fontWeight: 600
+                      }}>
+                        {isKm ? 'កូដ QR បានផុតកំណត់រយៈពេល ១២០ វិនាទី' : 'QR Code expired after 120 seconds'}
+                      </div>
+                      <Button
+                        variant="primary"
+                        fullWidth
+                        onClick={handleInitiateKhqr}
+                        icon={<RefreshCw size={15} />}
+                        style={{ borderRadius: '10px', padding: '10px', fontSize: '0.86rem' }}
+                      >
+                        {isKm ? 'បង្កើតកូដ QR ថ្មី' : 'Generate New QR'}
+                      </Button>
                     </div>
                   ) : (
                     <div style={{
-                      padding: '4px 12px',
                       backgroundColor: '#F8FAFC',
-                      borderRadius: '20px',
+                      borderRadius: '12px',
                       border: '1px solid #E2E8F0',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      fontSize: '0.75rem',
-                      color: '#475569'
+                      padding: '10px 14px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '8px'
                     }}>
-                      <span style={{
-                        width: '7px',
-                        height: '7px',
-                        borderRadius: '50%',
-                        backgroundColor: '#10B981',
-                        display: 'inline-block',
-                        boxShadow: '0 0 0 2px rgba(16, 185, 129, 0.2)'
-                      }} />
-                      <span>រង់ចាំការទូទាត់</span>
-                      <span style={{ color: '#CBD5E1' }}>•</span>
-                      <span style={{ fontWeight: 700, color: '#DC2626' }}>{khqrTimeLeft}s</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Actions / Status indicator */}
-                <div style={{ marginTop: '0.5rem' }}>
-                  {khqrTimeLeft <= 0 && !khqrPaid ? (
-                    <Button
-                      variant="primary"
-                      fullWidth
-                      onClick={handleInitiateKhqr}
-                      icon={<RefreshCw size={15} />}
-                      style={{ borderRadius: '10px', padding: '9px', fontSize: '0.86rem' }}
-                    >
-                      {isKm ? 'បង្កើត QR ថ្មី' : 'Generate New QR'}
-                    </Button>
-                  ) : !khqrPaid ? (
-                    <div>
-                      {/* Bakong Developer Rate Limit Warning */}
-                      {apiLimitHit && (
-                        <div style={{
-                          backgroundColor: '#FFFBEB',
-                          border: '1.5px solid #FCD34D',
-                          borderRadius: '10px',
-                          padding: '8px 12px',
-                          marginBottom: '0.5rem',
-                          fontSize: '0.78rem',
-                          color: '#92400E',
-                          textAlign: 'left'
+                      <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        fontSize: '0.8rem',
+                        color: '#334155',
+                        fontWeight: 600
+                      }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+                          <span style={{
+                            width: '8px',
+                            height: '8px',
+                            borderRadius: '50%',
+                            backgroundColor: '#10B981',
+                            boxShadow: '0 0 0 3px rgba(16, 185, 129, 0.2)',
+                            flexShrink: 0
+                          }} />
+                          <span>{isKm ? 'កំពុងរង់ចាំការទូទាត់...' : 'Waiting for payment...'}</span>
+                        </span>
+                        <span style={{
+                          fontWeight: 800,
+                          color: khqrTimeLeft <= 20 ? '#DC2626' : '#0F172A',
+                          fontVariantNumeric: 'tabular-nums'
                         }}>
-                          <div style={{ fontWeight: 700, marginBottom: '2px' }}>
-                            Bakong Token ដល់ដែនកំណត់ប្រចាំថ្ងៃ (NBC 100/Day Exceeded)
-                          </div>
-                          <div style={{ opacity: 0.9, lineHeight: 1.35, fontSize: '0.74rem' }}>
-                            {isKm
-                              ? 'ដោយសារកូតា Token របស់ធនាគារជាតិ NBC អស់ ១០០ ដង/ថ្ងៃ។ ប្រសិនបើលោកអ្នកបានផ្ទេរប្រាក់រួចហើយ សូមចុចប៊ូតុងខាងក្រោមដើម្បីបញ្ជូនការកុម្ម៉ង់។'
-                              : 'NBC Bakong developer token has exceeded its 100 req/day limit. If you transferred funds, click below to submit.'}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setKhqrPaid(true);
-                              showToast(isKm ? 'បានបញ្ជាក់ការទូទាត់! កំពុងបញ្ជូនការកុម្ម៉ង់...' : 'Payment recorded! Placing order...', 'info');
-                              setTimeout(() => executeOrderCreation(), 500);
-                            }}
-                            style={{
-                              marginTop: '6px',
-                              width: '100%',
-                              backgroundColor: '#16A34A',
-                              color: '#fff',
-                              border: 'none',
-                              borderRadius: '8px',
-                              padding: '8px 12px',
-                              fontWeight: 700,
-                              fontSize: '0.82rem',
-                              cursor: 'pointer',
-                              boxShadow: '0 2px 6px rgba(22, 163, 74, 0.25)'
-                            }}
-                          >
-                            {isKm ? 'ខ្ញុំបានបាញ់ប្រាក់រួចហើយ' : 'I Have Paid'}
-                          </button>
-                        </div>
-                      )}
-
-                      {/* Cycle/Pill-Shaped Segmented Tab Switch */}
-                      <div
-                        className="auth-segmented-nav"
-                        style={{
-                          margin: '0 0 0.5rem 0',
-                          padding: '2px',
-                          borderRadius: '20px',
-                          backgroundColor: '#f1f5f9',
-                          border: '1px solid #e2e8f0'
-                        }}
-                      >
-                        <button
-                          type="button"
-                          className={`auth-segmented-btn ${khqrMode === 'manual' ? 'auth-segmented-btn--active' : ''}`}
-                          onClick={() => setKhqrMode('manual')}
-                          style={{
-                            borderRadius: '16px',
-                            padding: '6px 12px',
-                            fontSize: '0.76rem',
-                            fontWeight: 700
-                          }}
-                        >
-                          <span>{isKm ? 'ចុចដោយដៃ' : 'Manual Click'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          className={`auth-segmented-btn ${khqrMode === 'auto' ? 'auth-segmented-btn--active' : ''}`}
-                          onClick={() => setKhqrMode('auto')}
-                          style={{
-                            borderRadius: '16px',
-                            padding: '6px 12px',
-                            fontSize: '0.76rem',
-                            fontWeight: 700
-                          }}
-                        >
-                          <span>{isKm ? 'ស្វ័យប្រវត្តិ' : 'Auto'}</span>
-                        </button>
+                          {Math.floor(khqrTimeLeft / 60)}:{String(khqrTimeLeft % 60).padStart(2, '0')}
+                        </span>
                       </div>
 
-                      {/* Mode 1: Auto Verify */}
-                      {khqrMode === 'auto' ? (
+                      {/* Sleek countdown progress bar */}
+                      <div style={{
+                        width: '100%',
+                        height: '4px',
+                        backgroundColor: '#E2E8F0',
+                        borderRadius: '999px',
+                        overflow: 'hidden'
+                      }}>
                         <div style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: '8px',
-                          backgroundColor: '#F0FDF4',
-                          border: '1.5px solid #86EFAC',
-                          borderRadius: '10px',
-                          padding: '10px 14px',
-                          color: '#15803D',
-                          fontSize: '0.8rem',
-                          fontWeight: 600,
-                          boxShadow: '0 2px 6px rgba(34, 197, 94, 0.08)'
-                        }}>
-                          <RefreshCw size={14} style={{ animation: 'spin 2s linear infinite', color: '#16A34A' }} />
-                          <span>{isKm ? 'កំពុងរង់ចាំការទូទាត់...' : 'checking bank payment...'}</span>
-                        </div>
-                      ) : (
-                        /* Mode 2: Manual Click */
-                        <div>
-                          <p style={{
-                            fontSize: '0.76rem',
-                            color: '#64748B',
-                            marginBottom: '0.45rem',
-                            lineHeight: 1.35
-                          }}>
-                            {isKm
-                              ? 'ស្កេនបាញ់លុយតាម App ធនាគាររបស់អ្នក'
-                              : 'Please scan & pay with your banking'}
-                          </p>
-                          <Button
-                            variant="primary"
-                            fullWidth
-                            disabled={isCheckingPayment}
-                            onClick={handleVerifyManualPayment}
-                            icon={<RefreshCw size={15} style={{ animation: isCheckingPayment ? 'spin 1s linear infinite' : 'none' }} />}
-                            style={{
-                              borderRadius: '10px',
-                              backgroundColor: '#16A34A',
-                              borderColor: '#16A34A',
-                              fontWeight: 700,
-                              padding: '10px 14px',
-                              fontSize: '0.88rem',
-                              boxShadow: '0 3px 8px rgba(22, 163, 74, 0.22)'
-                            }}
-                          >
-                            {isCheckingPayment
-                              ? (isKm ? 'កំពុងផ្ទៀងផ្ទាត់ជាមួយធនាគារ...' : 'Verifying with bank...')
-                              : manualCheckAttempts >= 1
-                                ? (isKm ? 'បញ្ជាក់' : 'Confirm')
-                                : (isKm ? 'ផ្ទៀងផ្ទាត់' : 'Verify')}
-                          </Button>
+                          width: `${Math.max(0, Math.min(100, (khqrTimeLeft / 120) * 100))}%`,
+                          height: '100%',
+                          backgroundColor: khqrTimeLeft <= 20 ? '#DC2626' : '#10B981',
+                          borderRadius: '999px',
+                          transition: 'width 1s linear, background-color 0.3s ease'
+                        }} />
+                      </div>
+
+                      {apiLimitHit && (
+                        <div style={{ fontSize: '0.72rem', color: '#B45309', textAlign: 'center', fontWeight: 600 }}>
+                          {isKm ? 'ប្រព័ន្ធធនាគារកំពុងរវល់ សូមរង់ចាំបន្តិច...' : 'Bank gateway busy, retrying automatically...'}
                         </div>
                       )}
                     </div>
-                  ) : null}
+                  )}
                 </div>
 
                 {/* Subtle bank support footer */}
