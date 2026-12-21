@@ -39,7 +39,8 @@ export const getActiveCheckoutCount = () => {
 
 /**
  * Authoritative server-side Bakong MD5 verification.
- * Checks recent verified cache first, then queries NBC Bakong API using env BAKONG_TOKEN.
+ * Checks recent verified cache first, then queries LuyRiel Bakong Gateway (lorndavid.online/api/v1/check/:md5)
+ * with optional fallback to official NBC Bakong API if BAKONG_TOKEN is configured.
  */
 export const verifyBakongMd5ServerSide = async (md5) => {
   const cleanMd5 = String(md5 || '').trim().toLowerCase();
@@ -47,7 +48,7 @@ export const verifyBakongMd5ServerSide = async (md5) => {
     return { isPaid: false, isRateLimited: false, responseCode: 1, responseMessage: 'Invalid MD5 format', data: null };
   }
 
-  // Return cached verified result if recently confirmed by NBC Bakong API
+  // Return cached verified result if recently confirmed
   const cached = verifiedMd5Map.get(cleanMd5);
   if (cached && Date.now() - cached.verifiedAt < 30 * 60 * 1000) {
     return {
@@ -59,40 +60,66 @@ export const verifyBakongMd5ServerSide = async (md5) => {
     };
   }
 
-  const token = process.env.BAKONG_TOKEN;
-  const apiUrl = process.env.BAKONG_API_URL || 'https://api-bakong.nbc.gov.kh/v1';
+  const luyrielBase = (process.env.LUYRIEL_API_URL || 'https://lorndavid.online/api/v1').replace(/\/+$/, '');
+  const useDirectNbc = process.env.BAKONG_PROVIDER === 'nbc';
 
-  if (!token) {
-    return {
-      isPaid: false,
-      isRateLimited: false,
-      responseCode: 1,
-      responseMessage: 'BAKONG_TOKEN is not configured on server',
-      data: null
-    };
+  let data = {};
+  let httpStatus = 200;
+
+  if (!useDirectNbc) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10000);
+      const response = await fetch(`${luyrielBase}/check/${cleanMd5}`, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        signal: controller.signal
+      });
+      clearTimeout(timeoutId);
+      httpStatus = response.status;
+      data = await response.json().catch(() => ({}));
+    } catch (err) {
+      console.warn('[LuyRiel Check Error]', err.message);
+      data = { responseCode: 1, responseMessage: err.message };
+    }
+  } else {
+    const token = process.env.BAKONG_TOKEN;
+    const apiUrl = process.env.BAKONG_API_URL || 'https://api-bakong.nbc.gov.kh/v1';
+
+    if (!token) {
+      return {
+        isPaid: false,
+        isRateLimited: false,
+        responseCode: 1,
+        responseMessage: 'BAKONG_TOKEN is not configured on server',
+        data: null
+      };
+    }
+
+    const response = await fetch(`${apiUrl}/check_transaction_by_md5`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify({ md5: cleanMd5 })
+    });
+    httpStatus = response.status;
+    data = await response.json().catch(() => ({}));
   }
 
-  const response = await fetch(`${apiUrl}/check_transaction_by_md5`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`
-    },
-    body: JSON.stringify({ md5: cleanMd5 })
-  });
-
-  const data = await response.json().catch(() => ({}));
-
+  // SECURITY: Never treat top-level data.hash as paid because LuyRiel echoes `hash: md5` even when unpaid (responseCode === 1)!
   const isPaid =
-    (data.responseCode === 0 && Boolean(data.data?.hash)) ||
+    (data.responseCode === 0 && Boolean(data.data?.hash || data.data)) ||
     (data.status?.code === 0 && Boolean(data.data?.hash)) ||
-    data.data?.status === 'SUCCESS' ||
-    Boolean(data.hash);
+    data.data?.status === 'SUCCESS';
 
   const msg = typeof data.responseMessage === 'string' ? data.responseMessage.toLowerCase() : '';
+  const errCode = data.errorCode ?? data.error?.errorCode;
   const isRateLimited = Boolean(
-    data.errorCode === 17 ||
-    data.errorCode === 19 ||
+    httpStatus === 429 ||
+    errCode === 17 ||
+    errCode === 19 ||
     msg.includes('limit of 100 exceeded') ||
     msg.includes('daily request limit') ||
     msg.includes('limit exceeded')
@@ -101,7 +128,7 @@ export const verifyBakongMd5ServerSide = async (md5) => {
   if (isPaid) {
     verifiedMd5Map.set(cleanMd5, {
       verifiedAt: Date.now(),
-      hash: data.data?.hash || data.hash || cleanMd5,
+      hash: data.data?.hash || cleanMd5,
       amount: data.data?.amount ?? null,
       currency: data.data?.currency ?? null
     });
@@ -112,7 +139,7 @@ export const verifyBakongMd5ServerSide = async (md5) => {
     isRateLimited,
     responseCode: data.responseCode ?? data.status?.code,
     responseMessage: data.responseMessage ?? data.status?.message,
-    errorCode: data.errorCode,
+    errorCode: errCode,
     data: data.data || null
   };
 };
