@@ -1103,24 +1103,18 @@ export const Checkout = () => {
                       </Button>
                     </div>
                   ) : (
-                    <div style={{
-                      backgroundColor: '#F8FAFC',
-                      borderRadius: '12px',
-                      border: '1px solid #E2E8F0',
-                      padding: '10px 14px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '8px'
-                    }}>
+                    <>
                       <div style={{
-                        display: 'flex',
+                        backgroundColor: '#F8FAFC',
+                        borderRadius: '9999px',
+                        border: '1px solid #E2E8F0',
+                        padding: '8px 16px',
+                        display: 'inline-flex',
                         alignItems: 'center',
-                        justifyContent: 'space-between',
-                        fontSize: '0.8rem',
-                        color: '#334155',
-                        fontWeight: 600
+                        justifyContent: 'center',
+                        gap: '10px'
                       }}>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', fontSize: '0.8rem', color: '#334155', fontWeight: 600 }}>
                           <span style={{
                             width: '8px',
                             height: '8px',
@@ -1131,7 +1125,9 @@ export const Checkout = () => {
                           }} />
                           <span>{isKm ? 'កំពុងរង់ចាំការទូទាត់...' : 'Waiting for payment...'}</span>
                         </span>
+                        <span style={{ color: '#CBD5E1' }}>•</span>
                         <span style={{
+                          fontSize: '0.82rem',
                           fontWeight: 800,
                           color: khqrTimeLeft <= 20 ? '#DC2626' : '#0F172A',
                           fontVariantNumeric: 'tabular-nums'
@@ -1140,29 +1136,12 @@ export const Checkout = () => {
                         </span>
                       </div>
 
-                      {/* Sleek countdown progress bar */}
-                      <div style={{
-                        width: '100%',
-                        height: '4px',
-                        backgroundColor: '#E2E8F0',
-                        borderRadius: '999px',
-                        overflow: 'hidden'
-                      }}>
-                        <div style={{
-                          width: `${Math.max(0, Math.min(100, (khqrTimeLeft / 120) * 100))}%`,
-                          height: '100%',
-                          backgroundColor: khqrTimeLeft <= 20 ? '#DC2626' : '#10B981',
-                          borderRadius: '999px',
-                          transition: 'width 1s linear, background-color 0.3s ease'
-                        }} />
-                      </div>
-
                       {apiLimitHit && (
-                        <div style={{ fontSize: '0.72rem', color: '#B45309', textAlign: 'center', fontWeight: 600 }}>
+                        <div style={{ fontSize: '0.72rem', color: '#B45309', textAlign: 'center', fontWeight: 600, marginTop: '6px' }}>
                           {isKm ? 'ប្រព័ន្ធធនាគារកំពុងរវល់ សូមរង់ចាំបន្តិច...' : 'Bank gateway busy, retrying automatically...'}
                         </div>
                       )}
-                    </div>
+                    </>
                   )}
                 </div>
 
