@@ -71,6 +71,7 @@ export const Checkout = () => {
   const [khqrLoading, setKhqrLoading] = useState(false);
   const [khqrTimeLeft, setKhqrTimeLeft] = useState(120);
   const [khqrPaid, setKhqrPaid] = useState(false);
+  const khqrPaidRef = React.useRef(false);
   const [apiLimitHit, setApiLimitHit] = useState(false);
 
   // Promo code input state
@@ -147,6 +148,7 @@ export const Checkout = () => {
     setKhqrLoading(true);
     setKhqrTimeLeft(120);
     setKhqrPaid(false);
+    khqrPaidRef.current = false;
     setKhqrData(null);
     setApiLimitHit(false);
     isSubmittingOrderRef.current = false;
@@ -170,7 +172,7 @@ export const Checkout = () => {
 
   // Real Bakong verification (Strict automatic bank check — NO BYPASS!)
   const verifyBakongPayment = async () => {
-    if (!khqrData?.md5 || khqrPaid) return false;
+    if (!khqrData?.md5 || khqrPaidRef.current || khqrPaid) return false;
     try {
       const res = await apiService.checkBakongTransaction(khqrData.md5);
 
@@ -185,12 +187,13 @@ export const Checkout = () => {
         res?.responseCode === 0;
 
       if (isPaid) {
+        khqrPaidRef.current = true;
         setKhqrPaid(true);
         setApiLimitHit(false);
         showToast(isKm ? 'ធនាគារបានផ្ទៀងផ្ទាត់ជោគជ័យ! កំពុងបញ្ជូនការកុម្ម៉ង់...' : 'Payment verified by bank! Submitting order...', 'info');
         setTimeout(() => {
           executeOrderCreation();
-        }, 500);
+        }, 400);
         return true;
       }
       return false;
@@ -199,21 +202,21 @@ export const Checkout = () => {
     }
   };
 
-  // Automatic Background Polling while KHQR Modal is open
+  // Fast Automatic Background Polling (every 2s) while KHQR Modal is open
   React.useEffect(() => {
     if (!showKhqrModal || !khqrData?.md5 || khqrPaid || khqrTimeLeft <= 0) return;
 
     const initialTimer = setTimeout(() => {
-      if (!isSubmittingOrderRef.current) {
+      if (!isSubmittingOrderRef.current && !khqrPaidRef.current) {
         verifyBakongPayment();
       }
-    }, 2500);
+    }, 1500);
 
     const pollInterval = setInterval(() => {
-      if (!isSubmittingOrderRef.current) {
+      if (!isSubmittingOrderRef.current && !khqrPaidRef.current) {
         verifyBakongPayment();
       }
-    }, 3000);
+    }, 2000);
 
     return () => {
       clearTimeout(initialTimer);
@@ -297,7 +300,7 @@ export const Checkout = () => {
           paymentMethod,
           khqrMd5: khqrData?.md5 || null,
           promoCode: promoCode || null,
-          isPaid: paymentMethod === 'khqr' && khqrPaid,
+          isPaid: paymentMethod === 'khqr' && (khqrPaid || khqrPaidRef.current),
           items: [...items],
           subtotal,
           deliveryFee: orderType === 'delivery' ? deliveryFee : 0,
@@ -902,9 +905,42 @@ export const Checkout = () => {
       >
         <div style={{ textAlign: 'center', padding: '0.85rem 1rem 1rem 1rem' }}>
           {khqrLoading ? (
-            <div style={{ padding: '44px 20px', color: 'var(--color-text-muted)' }}>
-              <RefreshCw size={26} style={{ animation: 'spin 1.5s linear infinite', margin: '0 auto 10px' }} />
-              <p style={{ fontWeight: 600, fontSize: '0.9rem' }}>{t('common.loading')} Bakong KHQR...</p>
+            <div style={{
+              background: '#ffffff',
+              borderRadius: '16px',
+              border: '1px solid #E2E8F0',
+              boxShadow: '0 8px 24px rgba(15, 23, 42, 0.06)',
+              overflow: 'hidden',
+              maxWidth: '295px',
+              margin: '0 auto'
+            }}>
+              <div style={{
+                backgroundColor: '#E1232E',
+                padding: '12px 16px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                color: '#FFFFFF',
+                fontWeight: 800,
+                fontSize: '0.92rem',
+                letterSpacing: '0.8px'
+              }}>
+                <RefreshCw size={15} style={{ animation: 'spin 1s linear infinite' }} />
+                <span>KHQR</span>
+              </div>
+              <div style={{ padding: '16px 20px', textAlign: 'left' }}>
+                <div className="khqr-skeleton-box" style={{ width: '58%', height: '14px', marginBottom: '10px' }} />
+                <div className="khqr-skeleton-box" style={{ width: '42%', height: '22px' }} />
+              </div>
+              <div style={{ borderTop: '1.5px dashed #E2E8F0' }} />
+              <div style={{ padding: '18px 20px 22px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
+                <div className="khqr-skeleton-box" style={{ width: '195px', height: '195px', borderRadius: '12px' }} />
+                <div style={{ fontSize: '0.78rem', fontWeight: 600, color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <RefreshCw size={13} style={{ animation: 'spin 1s linear infinite', color: '#E1232E' }} />
+                  <span>{isKm ? 'កំពុងបង្កើតកូដ KHQR...' : 'Generating KHQR...'}</span>
+                </div>
+              </div>
             </div>
           ) : khqrData?.qrImage ? (
             <div>

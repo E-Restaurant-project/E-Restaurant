@@ -63,30 +63,76 @@ export const verifyBakongMd5ServerSide = async (md5) => {
   const luyrielBase = (process.env.LUYRIEL_API_URL || 'https://lorndavid.online/api/v1').replace(/\/+$/, '');
   const useDirectNbc = process.env.BAKONG_PROVIDER === 'nbc';
 
-  let data = {};
-  let httpStatus = 200;
-
-  if (!useDirectNbc) {
+  const checkLuyriel = async () => {
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 10000);
+      const timeoutId = setTimeout(() => controller.abort(), 7000);
       const response = await fetch(`${luyrielBase}/check/${cleanMd5}`, {
         method: 'GET',
         headers: { Accept: 'application/json' },
         signal: controller.signal
       });
       clearTimeout(timeoutId);
-      httpStatus = response.status;
-      data = await response.json().catch(() => ({}));
+      const json = await response.json().catch(() => ({}));
+      return { httpStatus: response.status, data: json };
     } catch (err) {
       console.warn('[LuyRiel Check Error]', err.message);
-      data = { responseCode: 1, responseMessage: err.message };
+      return { httpStatus: 500, data: { responseCode: 1, responseMessage: err.message } };
     }
-  } else {
+  };
+
+  const checkNbcDirect = async () => {
     const token = process.env.BAKONG_TOKEN;
     const apiUrl = process.env.BAKONG_API_URL || 'https://api-bakong.nbc.gov.kh/v1';
+    if (!token) return null;
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 7000);
+      const response = await fetch(`${apiUrl}/check_transaction_by_md5`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ md5: cleanMd5 }),
+        signal: controller.signal
+      });
+      clearTimeout(timeoutId);
+      const json = await response.json().catch(() => ({}));
+      return { httpStatus: response.status, data: json };
+    } catch (err) {
+      console.warn('[NBC Direct Check Error]', err.message);
+      return null;
+    }
+  };
 
-    if (!token) {
+  let data = {};
+  let httpStatus = 200;
+
+  if (!useDirectNbc) {
+    const luyrielRes = await checkLuyriel();
+    httpStatus = luyrielRes.httpStatus;
+    data = luyrielRes.data || {};
+
+    // Check LuyRiel paid status first (responseCode === 0)
+    const luyrielPaid =
+      data.responseCode === 0 ||
+      data.status?.code === 0 ||
+      data.isPaid === true ||
+      data.data?.status === 'SUCCESS' ||
+      data.data?.status === 'PAID';
+
+    // Seamless backup: if LuyRiel failed or hasn't confirmed yet and BAKONG_TOKEN exists, double-check NBC directly
+    if (!luyrielPaid && process.env.BAKONG_TOKEN) {
+      const nbcRes = await checkNbcDirect();
+      if (nbcRes?.data && (nbcRes.data.responseCode === 0 || nbcRes.data.status?.code === 0 || nbcRes.data.data?.hash)) {
+        httpStatus = nbcRes.httpStatus;
+        data = nbcRes.data;
+      }
+    }
+  } else {
+    const nbcRes = await checkNbcDirect();
+    if (!nbcRes) {
       return {
         isPaid: false,
         isRateLimited: false,
@@ -95,24 +141,17 @@ export const verifyBakongMd5ServerSide = async (md5) => {
         data: null
       };
     }
-
-    const response = await fetch(`${apiUrl}/check_transaction_by_md5`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
-      body: JSON.stringify({ md5: cleanMd5 })
-    });
-    httpStatus = response.status;
-    data = await response.json().catch(() => ({}));
+    httpStatus = nbcRes.httpStatus;
+    data = nbcRes.data || {};
   }
 
   // SECURITY: Never treat top-level data.hash as paid because LuyRiel echoes `hash: md5` even when unpaid (responseCode === 1)!
   const isPaid =
-    (data.responseCode === 0 && Boolean(data.data?.hash || data.data)) ||
-    (data.status?.code === 0 && Boolean(data.data?.hash)) ||
-    data.data?.status === 'SUCCESS';
+    data.responseCode === 0 ||
+    data.status?.code === 0 ||
+    data.isPaid === true ||
+    data.data?.status === 'SUCCESS' ||
+    data.data?.status === 'PAID';
 
   const msg = typeof data.responseMessage === 'string' ? data.responseMessage.toLowerCase() : '';
   const errCode = data.errorCode ?? data.error?.errorCode;
