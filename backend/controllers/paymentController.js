@@ -167,8 +167,8 @@ export const generateBakongKHQR = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Valid amount is required' });
     }
 
-    const bakongAccountID = process.env.BAKONG_ACCOUNT_ID || 'vatana@bkrt';
-    const merchantName = process.env.BAKONG_MERCHANT_NAME ||  'PhumYeung Restaurant';
+    const bakongAccountID = process.env.BAKONG_ACCOUNT_ID || 'himlihour@bkrt';
+    const merchantName = process.env.BAKONG_MERCHANT_NAME || 'PhumYeung Restaurant';
     const merchantCity = process.env.BAKONG_MERCHANT_CITY || 'Phnom Penh';
 
     const isUSD = String(currency).toUpperCase() === 'USD';
