@@ -60,7 +60,7 @@ export const verifyBakongMd5ServerSide = async (md5) => {
     };
   }
 
-  const luyrielBase = (process.env.LUYRIEL_API_URL || 'https://lorndavid.online/api/v1').replace(/\/+$/, '');
+  const luyrielBase = (process.env.LUYRIEL_API_URL || 'https://www.lorndavid.online/api/v1').replace(/\/+$/, '');
   const useDirectNbc = process.env.BAKONG_PROVIDER === 'nbc';
 
   const checkLuyriel = async () => {
@@ -69,11 +69,24 @@ export const verifyBakongMd5ServerSide = async (md5) => {
       const timeoutId = setTimeout(() => controller.abort(), 7000);
       const response = await fetch(`${luyrielBase}/check/${cleanMd5}`, {
         method: 'GET',
-        headers: { Accept: 'application/json' },
+        headers: {
+          Accept: 'application/json',
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+        },
         signal: controller.signal
       });
       clearTimeout(timeoutId);
-      const json = await response.json().catch(() => ({}));
+      const contentType = response.headers.get('content-type') || '';
+      const rawText = await response.text();
+      if (!contentType.includes('application/json')) {
+        console.warn(`[LuyRiel Non-JSON ${response.status}]:`, rawText.slice(0, 140));
+        return {
+          httpStatus: response.status,
+          cloudflareBlocked: true,
+          data: { responseCode: 1, responseMessage: `Gateway returned non-JSON (${response.status})` }
+        };
+      }
+      const json = JSON.parse(rawText);
       return { httpStatus: response.status, data: json };
     } catch (err) {
       console.warn('[LuyRiel Check Error]', err.message);
