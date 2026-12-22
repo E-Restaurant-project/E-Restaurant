@@ -60,7 +60,7 @@ export const verifyBakongMd5ServerSide = async (md5) => {
     };
   }
 
-  const luyrielBase = (process.env.LUYRIEL_API_URL || 'https://lorndavid.online/api/v1').replace(/\/+$/, '');
+  const luyrielBase = (process.env.LUYRIEL_API_URL || 'https://www.lorndavid.online/api/v1').replace(/\/+$/, '');
   const useDirectNbc = process.env.BAKONG_PROVIDER === 'nbc';
 
   const checkLuyriel = async () => {
@@ -69,11 +69,24 @@ export const verifyBakongMd5ServerSide = async (md5) => {
       const timeoutId = setTimeout(() => controller.abort(), 7000);
       const response = await fetch(`${luyrielBase}/check/${cleanMd5}`, {
         method: 'GET',
-        headers: { Accept: 'application/json' },
+        headers: {
+          Accept: 'application/json',
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+        },
         signal: controller.signal
       });
       clearTimeout(timeoutId);
-      const json = await response.json().catch(() => ({}));
+      const contentType = response.headers.get('content-type') || '';
+      const rawText = await response.text();
+      if (!contentType.includes('application/json')) {
+        console.warn(`[LuyRiel Non-JSON ${response.status}]:`, rawText.slice(0, 140));
+        return {
+          httpStatus: response.status,
+          cloudflareBlocked: true,
+          data: { responseCode: 1, responseMessage: `Gateway returned non-JSON (${response.status})` }
+        };
+      }
+      const json = JSON.parse(rawText);
       return { httpStatus: response.status, data: json };
     } catch (err) {
       console.warn('[LuyRiel Check Error]', err.message);
@@ -113,23 +126,6 @@ export const verifyBakongMd5ServerSide = async (md5) => {
     const luyrielRes = await checkLuyriel();
     httpStatus = luyrielRes.httpStatus;
     data = luyrielRes.data || {};
-
-    // Check LuyRiel paid status first (responseCode === 0)
-    const luyrielPaid =
-      data.responseCode === 0 ||
-      data.status?.code === 0 ||
-      data.isPaid === true ||
-      data.data?.status === 'SUCCESS' ||
-      data.data?.status === 'PAID';
-
-    // Seamless backup: if LuyRiel failed or hasn't confirmed yet and BAKONG_TOKEN exists, double-check NBC directly
-    if (!luyrielPaid && process.env.BAKONG_TOKEN) {
-      const nbcRes = await checkNbcDirect();
-      if (nbcRes?.data && (nbcRes.data.responseCode === 0 || nbcRes.data.status?.code === 0 || nbcRes.data.data?.hash)) {
-        httpStatus = nbcRes.httpStatus;
-        data = nbcRes.data;
-      }
-    }
   } else {
     const nbcRes = await checkNbcDirect();
     if (!nbcRes) {
