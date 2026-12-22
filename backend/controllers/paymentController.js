@@ -126,23 +126,6 @@ export const verifyBakongMd5ServerSide = async (md5) => {
     const luyrielRes = await checkLuyriel();
     httpStatus = luyrielRes.httpStatus;
     data = luyrielRes.data || {};
-
-    // Check LuyRiel paid status first (responseCode === 0)
-    const luyrielPaid =
-      data.responseCode === 0 ||
-      data.status?.code === 0 ||
-      data.isPaid === true ||
-      data.data?.status === 'SUCCESS' ||
-      data.data?.status === 'PAID';
-
-    // Seamless backup: if LuyRiel failed or hasn't confirmed yet and BAKONG_TOKEN exists, double-check NBC directly
-    if (!luyrielPaid && process.env.BAKONG_TOKEN) {
-      const nbcRes = await checkNbcDirect();
-      if (nbcRes?.data && (nbcRes.data.responseCode === 0 || nbcRes.data.status?.code === 0 || nbcRes.data.data?.hash)) {
-        httpStatus = nbcRes.httpStatus;
-        data = nbcRes.data;
-      }
-    }
   } else {
     const nbcRes = await checkNbcDirect();
     if (!nbcRes) {
